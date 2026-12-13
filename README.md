@@ -12,34 +12,31 @@
 
 ## 資料庫設定（只要做一次）
 
-在 Supabase 後台（專案 fengyu-qms）依序做：
+Supabase 專案 fengyu-qms 裡已經有一套資料表（工程處、工地 projects、檢查 inspections、缺失 defects、照片 photos、AI 分析、改善複查、操作紀錄）。第一階段只在上面**補欄位和新表**，不刪除任何東西：
 
-1. **建立資料表**：左側 SQL Editor → New query → 貼上 `supabase/01_schema.sql` 全部內容 → Run。
-2. **匯入 23 個工地和缺失類別**：同樣方式執行 `supabase/02_seed.sql`。
-3. **關閉自行註冊**：Authentication → Sign In / Providers → 關掉「Allow new users to sign up」。
-4. **建立管理者帳號**：Authentication → Users → Add user → Create new user，填 Email 和密碼，勾選 Auto Confirm User。
-5. **設成管理者**：把 `supabase/03_set_admin.sql` 裡的 Email 換成上一步的帳號，執行。
+1. **補欄位、新表、匯入 23 個工地**：SQL Editor → New query → 貼上 `supabase/10_extend.sql` → Run。
+2. **建立管理者帳號**：Authentication → Users → Add user → Create new user（勾選 Auto Confirm User）。
+3. **設成系統管理者**：把 `supabase/11_set_admin.sql` 裡的 Email 和姓名改掉，執行。
+4. **關閉自行註冊**：Authentication → Sign In / Providers → 關掉「Allow new users to sign up」。
 
-兩份 SQL 都可以重複執行，不會重複新增資料。
+兩份 SQL 都可以重複執行。
 
-## 資料表
+## `10_extend.sql` 補了什麼
 
-| 資料表 | 內容 |
+| 項目 | 內容 |
 |---|---|
-| `profiles` | 使用者姓名、角色（admin 管理者／manager 主管／inspector 現場人員）、工程處 |
-| `sites` | 工地：工程處、名稱、公共／民間、在建／完工、實際進度、是否停用 |
-| `defect_categories` | 缺失類別和所屬工種（一個類別可屬於多個工種） |
-| `plans` | 平面圖：各樓層或標準層（多個樓層共用一張） |
+| `projects` 新欄位 | `state` 在建／完工、`progress` 實際進度、`project_type` 公共／民間；`is_active=false` 當作「停用」 |
+| `defects` 新欄位 | `manual_kind` 現場人工判斷的缺失性質（n 一般、c 共同性） |
+| `category_trades` | 一個缺失類別可以屬於多個工種（從現有的 trade_id 帶入） |
+| `floor_plans` | 平面圖（單一樓層或標準層），檔案放在現有的 `site-photos` 空間「工地 id/plans/」 |
 | `plan_marks` | 每個工地每個樓層的缺失標記點和筆記 |
-| `photos` | 缺失照片和現場填寫內容，照片編號 PH-YYYYMMDD-NNNN 自動產生；AI 欄位第二階段使用 |
+| 權限 | 新表沿用 `can_access_project()`；停用的工地不能再新增檢查紀錄、平面圖和標記 |
 
-檔案（照片、平面圖）放在 Storage 的 `photos`、`plans` 兩個私人空間，登入後才能看。
+## 角色（沿用現有設計）
 
-## 權限
-
-- 沒登入：什麼都看不到。
-- 登入的人：可以看全部資料，上傳照片、平面圖、標記和筆記。停用的工地不能再上傳。
-- 管理者：另外可以新增、修改、停用工地，刪除任何人的資料，修改帳號角色。
+- `admin` 系統管理者、`qa` 品保中心：歸屬總公司，可以看全部工地。
+- `site` 工地使用者：歸屬工程處，只看得到被加入（project_members）的工地。
+- 工地的新增、修改、停用只有 admin 可以做。
 
 ## 安全提醒
 
