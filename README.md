@@ -15,11 +15,50 @@
 Supabase 專案 fengyu-qms 裡已經有一套資料表（工程處、工地 projects、檢查 inspections、缺失 defects、照片 photos、AI 分析、改善複查、操作紀錄）。第一階段只在上面**補欄位和新表**，不刪除任何東西：
 
 1. **補欄位、新表、匯入 23 個工地**：SQL Editor → New query → 貼上 `supabase/10_extend.sql` → Run。
-2. **建立管理者帳號**：Authentication → Users → Add user → Create new user（勾選 Auto Confirm User）。
-3. **設成系統管理者**：把 `supabase/11_set_admin.sql` 裡的 Email 和姓名改掉，執行。
-4. **關閉自行註冊**：Authentication → Sign In / Providers → 關掉「Allow new users to sign up」。
+2. **AI分析頁結果表**：執行 `supabase/12_photo_reviews.sql`。
+3. **建立管理者帳號**：Authentication → Users → Add user → Create new user（勾選 Auto Confirm User）。
+4. **設成系統管理者**：把 `supabase/11_set_admin.sql` 裡的 Email 和姓名改掉，執行。
+5. **關閉自行註冊**：Authentication → Sign In / Providers → 關掉「Allow new users to sign up」。
 
 兩份 SQL 都可以重複執行。
+
+## 網站檔案
+
+| 檔案 | 內容 |
+|---|---|
+| `index.html` | 畫面（由第一階段 UI 原型改成接資料庫） |
+| `js/config.js` | Supabase 網址和 publishable key（只能放 publishable key） |
+| `js/db.js` | 資料存取：登入、讀取、上傳照片與平面圖、儲存標記和 AI 分析結果 |
+| `js/supabase.js` | Supabase 官方 JavaScript 套件 2.120.0（固定版本，不依賴外部 CDN） |
+
+不需要編譯，任何靜態網站主機都可以直接放。
+
+## 部署到 Vercel
+
+1. 到 vercel.com 用 GitHub 帳號登入 → Add New → Project → 選 `HanWin81/fengyu-qms` → Import。
+2. Framework Preset 選 **Other**，其他設定都不用改 → Deploy。
+3. 部署完成後會得到網址，例如 `https://fengyu-qms.vercel.app`。
+4. 回到 Supabase：Authentication → URL Configuration，把 **Site URL** 改成這個網址，**Redirect URLs** 也加入這個網址（忘記密碼信的連結才會導回網站）。
+
+## 帳號管理（目前用 Supabase 後台）
+
+1. Authentication → Users → Add user → Create new user（勾選 Auto Confirm User）。
+2. 在 SQL Editor 設定角色與單位，例如工地人員：
+
+```sql
+insert into public.profiles (id, name, role, department_id, is_active)
+select u.id, '王小明', 'site', (select id from public.departments where name = '北區工程處'), true
+from auth.users u where u.email = 'someone@example.com'
+on conflict (id) do update set name = excluded.name, role = excluded.role, department_id = excluded.department_id, is_active = true;
+
+-- 工地人員要加入負責的工地才看得到
+insert into public.project_members (user_id, project_id)
+select u.id, p.id from auth.users u, public.projects p
+where u.email = 'someone@example.com' and p.name in ('南東', '食藥署')
+on conflict do nothing;
+```
+
+角色：`admin` 系統管理者、`qa` 品保中心（這兩種歸屬總公司，看得到全部工地）、`site` 工地人員（歸屬工程處，只看得到被加入的工地）。
 
 ## `10_extend.sql` 補了什麼
 
