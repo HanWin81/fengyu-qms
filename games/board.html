@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>各隊成績儀表板</title>
+<link rel="stylesheet" href="font/noto.css">
+<link rel="stylesheet" href="css.css">
+<style>
+main{max-width:1400px;margin:0 auto;padding:18px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:#fff;border-radius:14px;padding:12px 18px;box-shadow:0 4px 18px #0d3b8a14;min-width:150px}
+.stat b{display:block;font-size:26px;font-weight:900;color:#0d3b8a}
+.stat span{font-size:13px;color:#6b7a90}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.live i{width:10px;height:10px;border-radius:50%;background:#43d17a;box-shadow:0 0 0 0 #43d17a;animation:pulse 1.6s infinite}
+.live.off i{background:#e0a030;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #43d17a99}70%{box-shadow:0 0 0 10px #43d17a00}100%{box-shadow:0 0 0 0 #43d17a00}}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:inline-flex;background:#fff;border-radius:10px;border:1.5px solid #c6d2e3;overflow:hidden}
+.seg button{background:none;color:#14213d;border-radius:0;padding:8px 14px;font-weight:700}
+.seg button.on{background:#1f5fbf;color:#fff}
+.tw{overflow-x:auto;background:#fff;border-radius:16px;box-shadow:0 4px 18px #0d3b8a14}
+table{border-collapse:collapse;width:100%;min-width:980px}
+th{background:#dbe6f5;color:#14213d;font-weight:900;padding:12px 8px;font-size:16px;line-height:1.35;border-bottom:2px solid #b9cbe6}
+th small{display:block;font-weight:700;color:#1f5fbf;font-size:13px}
+th.bk{background:#edf1f7;color:#8593a8}th.bk small{color:#8593a8}
+td{padding:10px 8px;text-align:center;border-bottom:1px solid #e6ecf5;font-size:22px;font-weight:700;transition:background .6s}
+tr:nth-child(even) td{background:#f6f9fd}
+td.nm{text-align:left;font-weight:900;font-size:20px;padding-left:18px;white-space:nowrap}
+td.sc small{display:block;font-size:12px;color:#8593a8;font-weight:500;margin-top:2px}
+td.sc.empty{color:#c3ccd9}
+td.sc.lk{color:#0d3b8a}
+td.bk{color:#c3ccd9;font-size:14px;font-weight:500;background:repeating-linear-gradient(45deg,#f7f9fc,#f7f9fc 8px,#eef2f8 8px,#eef2f8 16px)!important}
+td.tot{font-size:30px;font-weight:900;color:#0d3b8a}
+td.flash{background:#fff3b0!important}
+.adm td.sc{cursor:pointer}.adm td.sc:hover{outline:2px solid #1f5fbf;outline-offset:-3px}
+.rk{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;font-size:22px;font-weight:900;background:#e6ecf5;color:#14213d}
+.rk.r1{background:linear-gradient(135deg,#ffe680,#f2b400);color:#5c3d00;box-shadow:0 2px 8px #f2b40088}
+.rk.r2{background:linear-gradient(135deg,#f4f6f9,#aeb7c4);color:#2b3442}
+.rk.r3{background:linear-gradient(135deg,#f3c59a,#c27a3e);color:#4a2405}
+.rk.tie{outline:3px solid #d6452f;outline-offset:2px}
+.tieTag{display:block;font-size:12px;color:#d6452f;font-weight:900;margin-top:2px}
+#tieBox{display:none;background:#fff4f1;border:2px solid #d6452f;border-radius:14px;padding:14px 18px;margin-bottom:14px}
+#tieBox h3{margin:0 0 6px;color:#b23422}
+.tg{margin-top:10px;background:#fff;border-radius:10px;padding:10px 12px}
+.tg ol{margin:6px 0 0;padding-left:26px}
+.tg li{padding:4px 0;font-weight:700}
+.tg li button{padding:2px 9px;margin-left:6px;font-size:13px}
+#admBar{display:none;gap:10px;flex-wrap:wrap;align-items:center;background:#0d3b8a;color:#fff;border-radius:14px;padding:12px 16px;margin-bottom:14px}
+#admBar.on{display:flex}
+#admBar .sp{flex:1}
+#admBar button.ghost{background:transparent;color:#fff;border-color:#fff8}
+#pv{display:none;position:fixed;inset:0;background:#0b1a33ee;z-index:60;overflow:auto;padding:18px}
+#pv.on{display:block}
+#pv .in{max-width:1500px;margin:0 auto}
+#pv canvas{width:100%;height:auto;border-radius:10px;box-shadow:0 8px 40px #0008;display:block;background:#0d3b8a}
+#pv .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:#fff}
+#pv .ctl input{width:auto;flex:1;min-width:200px}
+</style>
+</head>
+<body>
+<div class="top"><h1>🏆 各隊成績紀錄</h1><span class="live" id="live"><i></i><span id="liveTx">連線中…</span></span><span class="sp"></span><a href="./">裁判輸入 →</a><button class="ghost" id="admBtn" style="padding:6px 12px">管理員</button></div>
+<main>
+  <div id="nocfg" class="card nocfg" hidden><h2>尚未設定資料庫</h2><p class="muted">請先在 games/js/config.js 填入 Supabase 的 Project URL 和 Publishable key。</p></div>
+  <div id="app" hidden>
+    <div id="admBar">
+      <b>管理員模式</b><span style="opacity:.8;font-size:14px">點表格裡的分數可以修改、確認鎖定或清除</span><span class="sp"></span>
+      <button class="ghost" id="lockAll">全部確認鎖定</button>
+      <button class="ghost" id="unlockAll">全部解鎖</button>
+      <button id="posterBtn" style="background:#ffd23f;color:#3b2a00">🏆 產生頒獎海報</button>
+      <button class="ghost" id="resetBtn">清空全部分數</button>
+      <button class="ghost" id="admOut">離開</button>
+    </div>
+    <div id="tieBox"></div>
+    <div class="stats">
+      <div class="stat"><b id="sFill">0/0</b><span>已填格數</span></div>
+      <div class="stat"><b id="sLock">0</b><span>管理員已確認</span></div>
+      <div class="stat"><b id="sTop">—</b><span>目前第一名</span></div>
+      <div class="stat"><b id="sTime">—</b><span>最後更新</span></div>
+    </div>
+    <div class="tools">
+      <span class="muted">排序：</span>
+      <div class="seg"><button data-s="rank" class="on">依名次</button><button data-s="team">依隊伍</button></div>
+      <span class="muted" style="margin-left:auto">總分＝遊戲一＋遊戲二＋遊戲三；備用遊戲只顯示，不計分。畫面每 3 秒自動更新。</span>
+    </div>
+    <div class="tw"><table id="tb"></table></div>
+    <p class="muted">備註：各裁判直接在「裁判輸入」頁送出分數，負責人確認後在管理員模式鎖定。</p>
+  </div>
+</main>
+
+<div class="modal" id="pinM"><div class="card">
+  <h3>管理員登入</h3>
+  <input id="pinIn" type="password" placeholder="管理員密碼" autocomplete="off">
+  <div class="err" id="pinErr"></div>
+  <div class="row end"><button class="ghost" data-close>取消</button><button id="pinOk">進入</button></div>
+</div></div>
+
+<div class="modal" id="edM"><div class="card">
+  <h3 id="edT"></h3>
+  <div class="muted" id="edInfo"></div>
+  <div class="row" style="margin-top:12px"><input id="edV" type="number" inputmode="numeric" min="0" max="9999" style="font-size:22px;font-weight:700;text-align:center"><button id="edSave" style="white-space:nowrap">儲存</button></div>
+  <div class="row end" style="justify-content:space-between">
+    <button class="ghost" id="edLock"></button><button class="warn" id="edClr">清除此格</button><button class="ghost" data-close>關閉</button>
+  </div>
+</div></div>
+
+<div id="pv"><div class="in">
+  <div class="ctl">
+    <b style="font-size:18px">頒獎海報</b>
+    <input id="pvT" placeholder="主標題">
+    <input id="pvS" placeholder="副標題（例如活動名稱、日期）">
+    <button id="pvPng" style="background:#ffd23f;color:#3b2a00">下載 PNG</button>
+    <button class="ghost" id="pvX" style="color:#fff;border-color:#fff8;background:transparent">關閉</button>
+  </div>
+  <canvas id="cv" width="1920" height="1080"></canvas>
+</div></div>
+
+<script src="../js/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/game.js"></script>
+<script src="js/poster.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let D = null, R = null, SORT = localStorage.getItem('boardSort') || 'rank', PIN = sessionStorage.getItem('admPin'), PREV = {}, firstLoad = true;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('on'));
+
+if (!G.ready) $('nocfg').hidden = false;
+else { $('app').hidden = false; setAdm(); refresh(); setInterval(refresh, 3000); }
+
+document.querySelectorAll('.seg button').forEach(b => {
+  b.classList.toggle('on', b.dataset.s === SORT);
+  b.onclick = () => { SORT = b.dataset.s; localStorage.setItem('boardSort', SORT); document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+});
+
+async function refresh(){
+  try { D = await G.load(); $('live').classList.remove('off'); $('liveTx').textContent = '即時更新中'; }
+  catch (e) { $('live').classList.add('off'); $('liveTx').textContent = '連線中斷，重試中…'; return; }
+  R = G.rank(D); draw();
+}
+
+function draw(){
+  const rows = SORT === 'rank' ? R.rows : R.rows.slice().sort((a, b) => a.id - b.id);
+  const head = `<tr><th style="text-align:left;padding-left:18px">隊伍名稱</th>${D.games.map(g => `<th class="${g.backup ? 'bk' : ''}"><small>${G.esc(g.label)}</small>${G.esc(g.name)}</th>`).join('')}<th>總分</th><th>排名</th></tr>`;
+  const body = rows.map(r => `<tr>${'<td class="nm">' + G.esc(r.name) + '</td>'}${D.games.map(g => {
+      if (g.backup) return '<td class="bk">不計分</td>';
+      const s = r.cells[g.id], k = r.id + '_' + g.id, sig = s ? s.score + '|' + s.locked : '';
+      const fl = !firstLoad && PREV[k] !== sig ? ' flash' : ''; PREV[k] = sig;
+      return s ? `<td class="sc${s.locked ? ' lk' : ''}${fl}" data-k="${k}">${s.score}${s.locked ? ' 🔒' : ''}<small>${G.esc(s.referee)}</small></td>` : `<td class="sc empty${fl}" data-k="${k}">—</td>`;
+    }).join('')}<td class="tot">${r.filled ? r.total : '<span style="color:#c3ccd9">0</span>'}</td>
+    <td><span class="rk${r.rank <= 3 && r.filled ? ' r' + r.rank : ''}${r.tie ? ' tie' : ''}">${r.rank}</span>${r.tie ? '<span class="tieTag">同分</span>' : r.tbDone ? '<span class="tieTag" style="color:#1d8a4e">已決定</span>' : ''}</td></tr>`).join('');
+  $('tb').innerHTML = head + body;
+  $('tb').classList.toggle('adm', !!PIN);
+  setTimeout(() => document.querySelectorAll('td.flash').forEach(td => td.classList.remove('flash')), 1200);
+  firstLoad = false;
+  $('sFill').textContent = R.nFilled + '/' + R.need;
+  $('sLock').textContent = R.nLocked + '/' + R.need;
+  const top = R.rows.filter(r => r.rank === 1 && r.filled);
+  $('sTop').textContent = top.length ? top.map(r => r.name).join('、') : '—';
+  const last = D.scores.reduce((a, s) => s.updated_at > a ? s.updated_at : a, '');
+  $('sTime').textContent = last ? G.time(last) : '—';
+  if (PIN) document.querySelectorAll('td.sc').forEach(td => td.onclick = () => openEd(td.dataset.k));
+  drawTies();
+}
+
+function drawTies(){
+  const box = $('tieBox');
+  if (!R.ties.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  let h = `<h3>⚠️ 有同分，請先不要公布結果</h3><div>${R.ties.map(g => g.teams.map(t => t.name).join('、') + `　都是 <b>${g.total}</b> 分（並列第 ${g.teams[0].rank} 名）`).join('<br>')}</div>`;
+  if (!PIN) h += '<div class="muted" style="margin-top:6px">請管理員處理（例如加賽或決定名次）後再產生海報。</div>';
+  else {
+    h += '<div class="muted" style="margin-top:6px">加賽或討論後，用 ▲▼ 排好先後，再按「確定名次」。之後若有人改分數，這個順序會自動取消。</div>';
+    h += R.ties.map(g => `<div class="tg" data-total="${g.total}"><b>${g.total} 分</b><ol>${g.teams.map(t => `<li data-id="${t.id}">${G.esc(t.name)}<button class="ghost" data-mv="-1">▲</button><button class="ghost" data-mv="1">▼</button></li>`).join('')}</ol></div>`).join('');
+    h += '<div class="row end"><button id="tbOk">確定名次</button></div>';
+  }
+  if (box.dataset.h === h) return;   // 沒變就不重畫，避免打斷排序操作
+  box.dataset.h = h; box.innerHTML = h;
+  box.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+    const li = b.parentElement, d = +b.dataset.mv;
+    if (d < 0 && li.previousElementSibling) li.parentElement.insertBefore(li, li.previousElementSibling);
+    if (d > 0 && li.nextElementSibling) li.parentElement.insertBefore(li.nextElementSibling, li);
+  });
+  const ok = $('tbOk');
+  if (ok) ok.onclick = async () => {
+    // 所有同分組（包括已決定的）一起送出
+    const order = [];
+    R.groups.filter(g => g.active).forEach(g => {
+      const el = box.querySelector(`.tg[data-total="${g.total}"]`);
+      if (el) el.querySelectorAll('li').forEach(li => order.push(+li.dataset.id)); else g.teams.forEach(t => order.push(t.id));
+    });
+    try { await G.rpc('admin_tiebreak', {p_pin: PIN, p_order: order}); box.dataset.h = ''; G.toast('✓ 名次已決定'); refresh(); } catch (e) { adminErr(e); }
+  };
+}
+
+// ── 管理員 ──
+function setAdm(){
+  $('admBar').classList.toggle('on', !!PIN);
+  $('admBtn').style.display = PIN ? 'none' : '';
+  if (R) draw();
+}
+$('admBtn').onclick = () => { $('pinErr').textContent = ''; $('pinIn').value = ''; $('pinM').classList.add('on'); $('pinIn').focus(); };
+$('pinIn').onkeydown = e => { if (e.key === 'Enter') $('pinOk').click(); };
+$('pinOk').onclick = async () => {
+  try {
+    const r = await G.checkPin($('pinIn').value);
+    if (r !== 'admin') { $('pinErr').textContent = '管理員密碼不正確'; return; }
+    PIN = $('pinIn').value; sessionStorage.setItem('admPin', PIN); $('pinM').classList.remove('on'); $('tieBox').dataset.h = ''; setAdm();
+  } catch (e) { $('pinErr').textContent = e.message; }
+};
+$('admOut').onclick = () => { PIN = null; sessionStorage.removeItem('admPin'); $('tieBox').dataset.h = ''; setAdm(); };
+function adminErr(e){
+  if (/管理員密碼/.test(e.message)) { G.toast('管理員密碼已變更，請重新登入', true); $('admOut').click(); }
+  else G.toast(e.message, true);
+}
+
+let ED = null;
+function openEd(k){
+  const [tid, gid] = k.split('_').map(Number), t = D.teams.find(x => x.id === tid), g = D.games.find(x => x.id === gid);
+  const s = D.scores.find(x => x.team_id === tid && x.game_id === gid);
+  ED = {tid, gid, s};
+  $('edT').textContent = t.name + '｜' + g.label + ' ' + g.name;
+  $('edInfo').textContent = s ? `目前 ${s.score} 分，${s.referee} 於 ${G.time(s.updated_at)} 填寫${s.locked ? '，已確認鎖定' : ''}` : '尚未填寫';
+  $('edV').value = s ? s.score : '';
+  $('edLock').textContent = s && s.locked ? '🔓 解除鎖定' : '🔒 確認鎖定';
+  $('edLock').disabled = $('edClr').disabled = !s;
+  $('edM').classList.add('on'); $('edV').focus();
+}
+$('edV').onkeydown = e => { if (e.key === 'Enter') $('edSave').click(); };
+$('edSave').onclick = async () => {
+  const v = $('edV').value.trim();
+  if (!/^\d{1,4}$/.test(v)) return G.toast('請輸入 0～9999 的整數', true);
+  try { await G.rpc('submit_score', {p_pin: PIN, p_name: '管理員', p_team: ED.tid, p_game: ED.gid, p_score: +v, p_force: true}); $('edM').classList.remove('on'); G.toast('✓ 已儲存'); refresh(); } catch (e) { adminErr(e); }
+};
+$('edLock').onclick = async () => {
+  try { await G.rpc('admin_lock', {p_pin: PIN, p_team: ED.tid, p_game: ED.gid, p_locked: !ED.s.locked}); $('edM').classList.remove('on'); refresh(); } catch (e) { adminErr(e); }
+};
+$('edClr').onclick = async () => {
+  if (!confirm('確定清除這一格的分數？')) return;
+  try { await G.rpc('admin_clear', {p_pin: PIN, p_team: ED.tid, p_game: ED.gid}); $('edM').classList.remove('on'); refresh(); } catch (e) { adminErr(e); }
+};
+$('lockAll').onclick = async () => { try { const n = await G.rpc('admin_lock', {p_pin: PIN, p_team: null, p_game: null, p_locked: true}); G.toast(`✓ 已鎖定 ${n} 格`); refresh(); } catch (e) { adminErr(e); } };
+$('unlockAll').onclick = async () => { try { await G.rpc('admin_lock', {p_pin: PIN, p_team: null, p_game: null, p_locked: false}); G.toast('已全部解鎖'); refresh(); } catch (e) { adminErr(e); } };
+$('resetBtn').onclick = async () => {
+  if (prompt('會刪除所有隊伍的全部分數，無法復原。\n確定要清空，請輸入「清空」：') !== '清空') return;
+  try { await G.rpc('admin_reset', {p_pin: PIN}); PREV = {}; firstLoad = true; G.toast('已清空全部分數'); refresh(); } catch (e) { adminErr(e); }
+};
+
+// ── 海報 ──
+$('posterBtn').onclick = async () => {
+  await refresh();
+  if (R.ties.length) { G.toast('有同分，請先決定名次，再產生海報', true); $('tieBox').scrollIntoView({behavior: 'smooth'}); return; }
+  const miss = R.need - R.nFilled, unl = R.nFilled - R.nLocked;
+  if (miss && !confirm(`還有 ${miss} 格沒有分數，確定要產生海報嗎？`)) return;
+  if (!miss && unl && !confirm(`還有 ${unl} 格尚未確認鎖定，確定要產生海報嗎？`)) return;
+  $('pvT').value = localStorage.getItem('pvT') || '團隊競賽 成績揭曉';
+  $('pvS').value = localStorage.getItem('pvS') || '';
+  $('pv').classList.add('on'); paint();
+};
+let PT = 0;
+$('pvT').oninput = $('pvS').oninput = () => { localStorage.setItem('pvT', $('pvT').value); localStorage.setItem('pvS', $('pvS').value); clearTimeout(PT); PT = setTimeout(paint, 250); };
+async function paint(){ await Poster.draw($('cv'), R, D, $('pvT').value, $('pvS').value); }
+$('pvX').onclick = () => $('pv').classList.remove('on');
+$('pvPng').onclick = () => {
+  $('cv').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = ($('pvT').value || '成績海報').replace(/[\\/:*?"<>|]/g, '') + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }, 'image/png');
+};
+</script>
+</body>
+</html>

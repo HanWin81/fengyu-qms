@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>裁判輸入分數</title>
+<link rel="stylesheet" href="css.css">
+<style>
+main{max-width:640px;margin:0 auto;padding:16px}
+#login .card{margin-top:20px}
+#login label{display:block;font-weight:700;margin:12px 0 6px}
+#who{font-size:14px;opacity:.9}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 16px}
+.gbtn{background:#fff;color:#14213d;border:2px solid #c6d2e3;text-align:left;padding:12px 14px;line-height:1.3}
+.gbtn b{display:block;font-size:13px;color:#1f5fbf}
+.gbtn.on{border-color:#1f5fbf;background:#1f5fbf;color:#fff}
+.gbtn.on b{color:#ffe27a}
+.gbtn:disabled{background:#f2f4f8;color:#9aa6b8;border-style:dashed}
+.gbtn:disabled b{color:#9aa6b8}
+.team{display:grid;grid-template-columns:1fr 92px 74px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid #e6ecf5}
+.team:last-child{border-bottom:0}
+.team .nm{font-weight:900;font-size:17px}
+.team .cur{font-size:13px;color:#6b7a90;margin-top:2px}
+.team .cur.has{color:#1d8a4e;font-weight:700}
+.team input{text-align:center;font-size:20px;font-weight:700;padding:8px 4px}
+.team button{padding:10px 0}
+.team.lock input,.team.lock button{opacity:.5}
+.prog{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.bar{height:8px;background:#e6ecf5;border-radius:9px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#1d8a4e}
+</style>
+</head>
+<body>
+<div class="top"><h1>🏁 裁判輸入分數</h1><span class="sp"></span><span id="who"></span><a href="board.html">看儀表板 →</a></div>
+<main>
+  <div id="nocfg" class="card nocfg" hidden><h2>尚未設定資料庫</h2><p class="muted">請先在 games/js/config.js 填入 Supabase 的 Project URL 和 Publishable key。</p></div>
+
+  <section id="login" hidden>
+    <div class="card">
+      <h2 style="margin:0 0 4px">裁判登入</h2>
+      <div class="muted">輸入你的姓名和活動主辦提供的裁判密碼。</div>
+      <label for="lgName">裁判姓名</label><input id="lgName" maxlength="20" autocomplete="name" placeholder="例如：王小明">
+      <label for="lgPin">裁判密碼</label><input id="lgPin" type="password" autocomplete="off">
+      <div class="err" id="lgErr"></div>
+      <button id="lgBtn" style="width:100%;margin-top:6px">進入</button>
+    </div>
+  </section>
+
+  <section id="app" hidden>
+    <div class="muted" style="margin:4px 0 8px">1. 選擇遊戲</div>
+    <div class="games" id="games"></div>
+    <div class="card">
+      <div class="prog"><div><b id="gTitle"></b><div class="muted" id="gProg"></div></div><button class="ghost" id="outBtn" style="padding:6px 12px;font-size:14px">登出</button></div>
+      <div class="bar"><i id="gBar" style="width:0"></i></div>
+      <div class="muted" style="margin-top:12px">2. 輸入各隊分數，按「送出」</div>
+      <div id="teams"></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="cf"><div class="card">
+  <h3>⚠️ 這一格已經有分數</h3>
+  <p id="cfMsg"></p>
+  <div class="row end"><button class="ghost" id="cfNo">取消</button><button class="warn" id="cfYes">改成我的分數</button></div>
+</div></div>
+
+<script src="../js/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/game.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, GID = +(localStorage.getItem('gameSel') || 0);
+
+if (!G.ready) $('nocfg').hidden = false;
+else if (ME) start(); else showLogin();
+
+function showLogin(){ $('app').hidden = true; $('login').hidden = false; $('who').textContent = ''; if (ME) $('lgName').value = ME.name; }
+
+$('lgBtn').onclick = async () => {
+  const name = $('lgName').value.trim(), pin = $('lgPin').value;
+  $('lgErr').textContent = '';
+  if (!name) return $('lgErr').textContent = '請填寫姓名';
+  if (!pin) return $('lgErr').textContent = '請輸入裁判密碼';
+  $('lgBtn').disabled = true;
+  try {
+    const role = await G.checkPin(pin);
+    if (!role) { $('lgErr').textContent = '密碼不正確'; return; }
+    ME = {name, pin, role}; localStorage.setItem('gameRef', JSON.stringify(ME)); start();
+  } catch (e) { $('lgErr').textContent = e.message; }
+  finally { $('lgBtn').disabled = false; }
+};
+$('lgPin').onkeydown = e => { if (e.key === 'Enter') $('lgBtn').click(); };
+$('outBtn').onclick = () => { localStorage.removeItem('gameRef'); $('lgPin').value = ''; showLogin(); ME = null; clearInterval(TIMER); };
+
+async function start(){
+  $('login').hidden = true; $('app').hidden = false;
+  $('who').textContent = '裁判：' + ME.name + (ME.role === 'admin' ? '（管理員）' : '');
+  await refresh(true);
+  clearInterval(TIMER); TIMER = setInterval(() => refresh(false), 5000);
+}
+
+async function refresh(first){
+  if (!ME) return;
+  try { D = await G.load(); } catch (e) { if (first) G.toast(e.message, true); return; }
+  const main = D.games.filter(g => !g.backup);
+  if (!main.some(g => g.id === GID)) GID = main[0].id;
+  drawGames(); drawTeams(first);
+}
+
+function drawGames(){
+  $('games').innerHTML = D.games.map(g =>
+    `<button class="gbtn${g.id === GID ? ' on' : ''}" data-g="${g.id}" ${g.backup ? 'disabled' : ''}><b>${G.esc(g.label)}${g.backup ? '・不計分' : ''}</b>${G.esc(g.name)}</button>`).join('');
+  $('games').querySelectorAll('.gbtn').forEach(b => b.onclick = () => { GID = +b.dataset.g; localStorage.setItem('gameSel', GID); drawGames(); drawTeams(true); });
+}
+
+function drawTeams(full){
+  const g = D.games.find(x => x.id === GID);
+  const sc = {}; D.scores.filter(s => s.game_id === GID).forEach(s => sc[s.team_id] = s);
+  const n = Object.keys(sc).length;
+  $('gTitle').textContent = g.label + '　' + g.name;
+  $('gProg').textContent = `已填 ${n} / ${D.teams.length} 隊`;
+  $('gBar').style.width = (n / D.teams.length * 100) + '%';
+  if (full) {
+    $('teams').innerHTML = D.teams.map(t => `<div class="team" id="t${t.id}">
+      <div><div class="nm">${G.esc(t.name)}</div><div class="cur"></div></div>
+      <input type="number" inputmode="numeric" min="0" max="9999" step="1" aria-label="${G.esc(t.name)} 分數">
+      <button>送出</button></div>`).join('');
+    D.teams.forEach(t => {
+      const row = $('t' + t.id), inp = row.querySelector('input');
+      row.querySelector('button').onclick = () => send(t, inp);
+      inp.onkeydown = e => { if (e.key === 'Enter') send(t, inp); };
+    });
+  }
+  D.teams.forEach(t => {
+    const row = $('t' + t.id), s = sc[t.id], cur = row.querySelector('.cur'), inp = row.querySelector('input');
+    const locked = s && s.locked && ME.role !== 'admin';
+    row.classList.toggle('lock', !!locked);
+    inp.disabled = row.querySelector('button').disabled = !!locked;
+    cur.className = 'cur' + (s ? ' has' : '');
+    cur.textContent = s ? `目前 ${s.score} 分・${s.referee}・${G.time(s.updated_at)}${s.locked ? '・🔒已確認' : ''}` : '尚未填寫';
+    if (full && s) inp.value = s.score;
+    else if (s && document.activeElement !== inp && !inp.dataset.dirty) inp.value = s.score;
+    inp.oninput = () => inp.dataset.dirty = 1;
+  });
+}
+
+async function send(t, inp, force){
+  const v = inp.value.trim();
+  if (!/^\d{1,4}$/.test(v)) { G.toast('請輸入 0～9999 的整數', true); inp.focus(); return; }
+  const btn = inp.nextElementSibling; btn.disabled = true;
+  try {
+    const r = await G.rpc('submit_score', {p_pin: ME.pin, p_name: ME.name, p_team: t.id, p_game: GID, p_score: +v, p_force: !!force});
+    if (r && r.conflict) {
+      $('cfMsg').innerHTML = `<b>${G.esc(t.name)}</b> 這一格已由 <b>${G.esc(r.referee)}</b> 填了 <b>${r.score}</b> 分（${G.time(r.at)}）。<br>要改成你輸入的 <b>${+v}</b> 分嗎？`;
+      $('cf').classList.add('on');
+      $('cfYes').onclick = () => { $('cf').classList.remove('on'); send(t, inp, true); };
+      $('cfNo').onclick = () => { $('cf').classList.remove('on'); delete inp.dataset.dirty; drawTeams(false); };
+      return;
+    }
+    delete inp.dataset.dirty;
+    G.toast(`✓ ${t.name} ${+v} 分 已送出`);
+    await refresh(false);
+  } catch (e) {
+    if (/密碼錯誤/.test(e.message)) { G.toast('裁判密碼已變更，請重新登入', true); localStorage.removeItem('gameRef'); ME = null; showLogin(); }
+    else G.toast(e.message, true);
+  } finally { btn.disabled = false; if (ME) drawTeams(false); }
+}
+</script>
+</body>
+</html>
