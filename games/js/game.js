@@ -20,9 +20,11 @@ G.load = async () => {
 G.rpc = (fn, args) => q(G.sb.rpc(fn, args));
 G.checkPin = pin => G.rpc('check_pin', {p_pin: pin});
 
-// 排名：主遊戲分數加總，高分在前。同分且管理員未決定先後 → 並列並標記 tie。
+// 排名：有分數的遊戲（含備用遊戲）全部加總，高分在前。同分且管理員未決定先後 → 並列並標記 tie。
 G.rank = d => {
-  const main = d.games.filter(g => !g.backup);
+  // 只算有人填過分數的遊戲；一筆分數都沒有時，先顯示三個主要遊戲
+  const used = new Set(d.scores.map(s => s.game_id));
+  const main = used.size ? d.games.filter(g => used.has(g.id)) : d.games.filter(g => !g.backup);
   const cell = {};
   d.scores.forEach(s => cell[s.team_id + '_' + s.game_id] = s);
   const ord = {}; d.tb.forEach(t => ord[t.team_id] = t.ord);

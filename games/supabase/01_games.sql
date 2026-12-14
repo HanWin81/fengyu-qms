@@ -12,7 +12,7 @@ create table if not exists public.games(
   id      int primary key,
   label   text not null,          -- 遊戲一、備用遊戲一…
   name    text not null,          -- 反應大作戰…
-  backup  boolean not null default false   -- 備用遊戲：顯示但不計分
+  backup  boolean not null default false   -- 備用遊戲：有玩才填分數；儀表板只顯示有分數的遊戲
 );
 create table if not exists public.scores(
   team_id    int not null references public.teams(id),
@@ -78,7 +78,6 @@ begin
   if r is null then raise exception '密碼錯誤'; end if;
   if coalesce(trim(p_name),'')='' then raise exception '請填寫裁判姓名'; end if;
   if p_score is null or p_score < 0 or p_score > 9999 then raise exception '分數要在 0～9999 之間'; end if;
-  if exists(select 1 from games where id=p_game and backup) then raise exception '備用遊戲不計分'; end if;
   if not exists(select 1 from games where id=p_game) or not exists(select 1 from teams where id=p_team) then raise exception '找不到隊伍或遊戲'; end if;
   select * into s from scores where team_id=p_team and game_id=p_game for update;
   if found then

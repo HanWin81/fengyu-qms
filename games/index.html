@@ -15,8 +15,7 @@ main{max-width:640px;margin:0 auto;padding:16px}
 .gbtn b{display:block;font-size:13px;color:#1f5fbf}
 .gbtn.on{border-color:#1f5fbf;background:#1f5fbf;color:#fff}
 .gbtn.on b{color:#ffe27a}
-.gbtn:disabled{background:#f2f4f8;color:#9aa6b8;border-style:dashed}
-.gbtn:disabled b{color:#9aa6b8}
+.gbtn.bk{border-style:dashed}
 .team{display:grid;grid-template-columns:1fr 92px 74px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid #e6ecf5}
 .team:last-child{border-bottom:0}
 .team .nm{font-weight:900;font-size:17px}
@@ -102,14 +101,13 @@ async function start(){
 async function refresh(first){
   if (!ME) return;
   try { D = await G.load(); } catch (e) { if (first) G.toast(e.message, true); return; }
-  const main = D.games.filter(g => !g.backup);
-  if (!main.some(g => g.id === GID)) GID = main[0].id;
+  if (!D.games.some(g => g.id === GID)) GID = D.games[0].id;
   drawGames(); drawTeams(first);
 }
 
 function drawGames(){
   $('games').innerHTML = D.games.map(g =>
-    `<button class="gbtn${g.id === GID ? ' on' : ''}" data-g="${g.id}" ${g.backup ? 'disabled' : ''}><b>${G.esc(g.label)}${g.backup ? '・不計分' : ''}</b>${G.esc(g.name)}</button>`).join('');
+    `<button class="gbtn${g.id === GID ? ' on' : ''}${g.backup ? ' bk' : ''}" data-g="${g.id}"><b>${G.esc(g.label)}${g.backup ? '・有玩才填' : ''}</b>${G.esc(g.name)}</button>`).join('');
   $('games').querySelectorAll('.gbtn').forEach(b => b.onclick = () => { GID = +b.dataset.g; localStorage.setItem('gameSel', GID); drawGames(); drawTeams(true); });
 }
 

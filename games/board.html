@@ -82,7 +82,7 @@ td.flash{background:#fff3b0!important}
     <div class="tools">
       <span class="muted">排序：</span>
       <div class="seg"><button data-s="rank" class="on">依名次</button><button data-s="team">依隊伍</button></div>
-      <span class="muted" style="margin-left:auto">總分＝遊戲一＋遊戲二＋遊戲三；備用遊戲只顯示，不計分。畫面每 3 秒自動更新。</span>
+      <span class="muted" style="margin-left:auto">總分＝表上所有遊戲的分數加總；還沒有分數的遊戲（例如沒玩的備用遊戲）不會顯示。畫面每 3 秒自動更新。</span>
     </div>
     <div class="tw"><table id="tb"></table></div>
     <p class="muted">備註：各裁判直接在「裁判輸入」頁送出分數，負責人確認後在管理員模式鎖定。</p>
@@ -141,9 +141,8 @@ async function refresh(){
 
 function draw(){
   const rows = SORT === 'rank' ? R.rows : R.rows.slice().sort((a, b) => a.id - b.id);
-  const head = `<tr><th style="text-align:left;padding-left:18px">隊伍名稱</th>${D.games.map(g => `<th class="${g.backup ? 'bk' : ''}"><small>${G.esc(g.label)}</small>${G.esc(g.name)}</th>`).join('')}<th>總分</th><th>排名</th></tr>`;
-  const body = rows.map(r => `<tr>${'<td class="nm">' + G.esc(r.name) + '</td>'}${D.games.map(g => {
-      if (g.backup) return '<td class="bk">不計分</td>';
+  const head = `<tr><th style="text-align:left;padding-left:18px">隊伍名稱</th>${R.main.map(g => `<th><small>${G.esc(g.label)}</small>${G.esc(g.name)}</th>`).join('')}<th>總分</th><th>排名</th></tr>`;
+  const body = rows.map(r => `<tr>${'<td class="nm">' + G.esc(r.name) + '</td>'}${R.main.map(g => {
       const s = r.cells[g.id], k = r.id + '_' + g.id, sig = s ? s.score + '|' + s.locked : '';
       const fl = !firstLoad && PREV[k] !== sig ? ' flash' : ''; PREV[k] = sig;
       return s ? `<td class="sc${s.locked ? ' lk' : ''}${fl}" data-k="${k}">${s.score}${s.locked ? ' 🔒' : ''}<small>${G.esc(s.referee)}</small></td>` : `<td class="sc empty${fl}" data-k="${k}">—</td>`;

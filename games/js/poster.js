@@ -84,8 +84,10 @@ function podium(c, rows, main){
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     font(c, 900, sp.n === 1 ? 64 : 54); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillText(m.label, sp.cx, top + (sp.n === 1 ? 92 : 80));
     c.fillStyle = 'rgba(0,0,0,.55)';
-    const l0 = {1: 150, 2: 130, 3: 118}[sp.n], gap = sp.n === 3 ? 28 : 34;
-    main.forEach((gm, i) => { const tx = `${gm.name}  ${r.cells[gm.id] ? r.cells[gm.id].score : '—'}`; fit(c, tx, 700, sp.n === 3 ? 20 : 22, bw - 30, 12); c.fillText(tx, sp.cx, top + l0 + i * gap); });
+    // 遊戲數多時（例如加上備用遊戲）自動縮小行距和字級，不超出台子
+    const l0 = {1: 150, 2: 130, 3: 118}[sp.n], n = main.length, room = sp.h - l0 - 16;
+    const gap = n > 1 ? Math.min(sp.n === 3 ? 28 : 34, room / (n - 1)) : 0, fs = Math.min(sp.n === 3 ? 20 : 22, gap ? gap - 4 : 22);
+    main.forEach((gm, i) => { const tx = `${gm.name}  ${r.cells[gm.id] ? r.cells[gm.id].score : '—'}`; fit(c, tx, 700, fs, bw - 30, 11); c.fillText(tx, sp.cx, top + l0 + i * gap); });
     // 分數
     const sy = top - 22;
     c.textBaseline = 'alphabetic'; font(c, 900, sp.n === 1 ? 84 : 68);
