@@ -28,7 +28,9 @@ th.bk{background:#edf1f7;color:#8593a8}th.bk small{color:#8593a8}
 td{padding:10px 8px;text-align:center;border-bottom:1px solid #e6ecf5;font-size:22px;font-weight:700;transition:background .6s}
 tr:nth-child(even) td{background:#f6f9fd}
 td.nm{text-align:left;font-weight:900;font-size:20px;padding-left:18px;white-space:nowrap}
-td.sc small{display:block;font-size:12px;color:#8593a8;font-weight:500;margin-top:2px}
+td.sc small{display:block;font-size:12px;color:#8593a8;font-weight:500;margin-top:2px;line-height:1.35;max-width:260px;margin-inline:auto}
+td.sc .st{display:inline-block;font-size:11px;font-weight:700;color:#b86e00;background:#fff3d6;border-radius:6px;padding:1px 6px;margin-top:3px}
+.nodet td.sc small{display:none}
 td.sc.empty{color:#c3ccd9}
 td.sc.lk{color:#0d3b8a}
 td.bk{color:#c3ccd9;font-size:14px;font-weight:500;background:repeating-linear-gradient(45deg,#f7f9fc,#f7f9fc 8px,#eef2f8 8px,#eef2f8 16px)!important}
@@ -82,7 +84,8 @@ td.flash{background:#fff3b0!important}
     <div class="tools">
       <span class="muted">排序：</span>
       <div class="seg"><button data-s="rank" class="on">依名次</button><button data-s="team">依隊伍</button></div>
-      <span class="muted" style="margin-left:auto">總分＝表上所有遊戲的分數加總；還沒有分數的遊戲（例如沒玩的備用遊戲）不會顯示。畫面每 3 秒自動更新。</span>
+      <span class="muted">關卡明細：</span><div class="seg" id="detSeg"><button data-d="1">顯示</button><button data-d="0">隱藏</button></div>
+      <span class="muted" style="margin-left:auto">總分＝表上所有遊戲的分數加總；分數由裁判上傳的關卡資料依計畫書規則自動換算。沒有資料的遊戲不顯示。每 3 秒自動更新。</span>
     </div>
     <div class="tw"><table id="tb"></table></div>
     <p class="muted">備註：各裁判直接在「裁判輸入」頁送出分數，負責人確認後在管理員模式鎖定。</p>
@@ -98,10 +101,10 @@ td.flash{background:#fff3b0!important}
 
 <div class="modal" id="edM"><div class="card">
   <h3 id="edT"></h3>
-  <div class="muted" id="edInfo"></div>
-  <div class="row" style="margin-top:12px"><input id="edV" type="number" inputmode="numeric" min="0" max="9999" style="font-size:22px;font-weight:700;text-align:center"><button id="edSave" style="white-space:nowrap">儲存</button></div>
+  <div id="edInfo" style="line-height:1.6"></div>
+  <p class="muted">要修改關卡資料，請到「裁判輸入」頁用管理員密碼登入，就能修改任何隊伍（含已鎖定的）。</p>
   <div class="row end" style="justify-content:space-between">
-    <button class="ghost" id="edLock"></button><button class="warn" id="edClr">清除此格</button><button class="ghost" data-close>關閉</button>
+    <button class="ghost" id="edLock"></button><button class="warn" id="edClr">清除這個遊戲的資料</button><button class="ghost" data-close>關閉</button>
   </div>
 </div></div>
 
@@ -118,6 +121,7 @@ td.flash{background:#fff3b0!important}
 
 <script src="../js/supabase.js"></script>
 <script src="js/config.js"></script>
+<script src="js/score.js"></script>
 <script src="js/game.js"></script>
 <script src="js/poster.js"></script>
 <script>
@@ -128,9 +132,11 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.close
 if (!G.ready) $('nocfg').hidden = false;
 else { $('app').hidden = false; setAdm(); refresh(); setInterval(refresh, 3000); }
 
-document.querySelectorAll('.seg button').forEach(b => {
+let DET = localStorage.getItem('boardDet') !== '0';
+document.querySelectorAll('#detSeg button').forEach(b => { b.classList.toggle('on', (b.dataset.d === '1') === DET); b.onclick = () => { DET = b.dataset.d === '1'; localStorage.setItem('boardDet', DET ? '1' : '0'); document.querySelectorAll('#detSeg button').forEach(x => x.classList.toggle('on', x === b)); draw(); }; });
+document.querySelectorAll('.seg button[data-s]').forEach(b => {
   b.classList.toggle('on', b.dataset.s === SORT);
-  b.onclick = () => { SORT = b.dataset.s; localStorage.setItem('boardSort', SORT); document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  b.onclick = () => { SORT = b.dataset.s; localStorage.setItem('boardSort', SORT); document.querySelectorAll('.seg button[data-s]').forEach(x => x.classList.toggle('on', x === b)); draw(); };
 });
 
 async function refresh(){
@@ -143,20 +149,22 @@ function draw(){
   const rows = SORT === 'rank' ? R.rows : R.rows.slice().sort((a, b) => a.id - b.id);
   const head = `<tr><th style="text-align:left;padding-left:18px">隊伍名稱</th>${R.main.map(g => `<th><small>${G.esc(g.label)}</small>${G.esc(g.name)}</th>`).join('')}<th>總分</th><th>排名</th></tr>`;
   const body = rows.map(r => `<tr>${'<td class="nm">' + G.esc(r.name) + '</td>'}${R.main.map(g => {
-      const s = r.cells[g.id], k = r.id + '_' + g.id, sig = s ? s.score + '|' + s.locked : '';
+      const s = r.cells[g.id], k = r.id + '_' + g.id, sig = s ? s.score + '|' + s.locked + '|' + s.complete : '';
       const fl = !firstLoad && PREV[k] !== sig ? ' flash' : ''; PREV[k] = sig;
-      return s ? `<td class="sc${s.locked ? ' lk' : ''}${fl}" data-k="${k}">${s.score}${s.locked ? ' 🔒' : ''}<small>${G.esc(s.referee)}</small></td>` : `<td class="sc empty${fl}" data-k="${k}">—</td>`;
-    }).join('')}<td class="tot">${r.filled ? r.total : '<span style="color:#c3ccd9">0</span>'}</td>
-    <td><span class="rk${r.rank <= 3 && r.filled ? ' r' + r.rank : ''}${r.tie ? ' tie' : ''}">${r.rank}</span>${r.tie ? '<span class="tieTag">同分</span>' : r.tbDone ? '<span class="tieTag" style="color:#1d8a4e">已決定</span>' : ''}</td></tr>`).join('');
+      if (!s) return `<td class="sc empty${fl}" data-k="${k}">—</td>`;
+      const st = s.complete ? '' : `<span class="st">${G.esc(s.wait || '進行中')}</span>`;
+      return `<td class="sc${s.locked ? ' lk' : ''}${fl}" data-k="${k}" title="${G.esc(s.referee ? '裁判：' + s.referee : '')}">${s.score == null ? '—' : s.score}${s.locked ? ' 🔒' : ''}<small>${G.esc(s.detail)}</small>${st}</td>`;
+    }).join('')}<td class="tot">${r.any ? r.total : '<span style="color:#c3ccd9">0</span>'}</td>
+    <td><span class="rk${r.rank <= 3 && r.any ? ' r' + r.rank : ''}${r.tie ? ' tie' : ''}">${r.rank}</span>${r.tie ? '<span class="tieTag">同分</span>' : r.tbDone ? '<span class="tieTag" style="color:#1d8a4e">已決定</span>' : ''}</td></tr>`).join('');
   $('tb').innerHTML = head + body;
-  $('tb').classList.toggle('adm', !!PIN);
+  $('tb').classList.toggle('adm', !!PIN); $('tb').classList.toggle('nodet', !DET);
   setTimeout(() => document.querySelectorAll('td.flash').forEach(td => td.classList.remove('flash')), 1200);
   firstLoad = false;
   $('sFill').textContent = R.nFilled + '/' + R.need;
   $('sLock').textContent = R.nLocked + '/' + R.need;
-  const top = R.rows.filter(r => r.rank === 1 && r.filled);
+  const top = R.rows.filter(r => r.rank === 1 && r.any);
   $('sTop').textContent = top.length ? top.map(r => r.name).join('、') : '—';
-  const last = D.scores.reduce((a, s) => s.updated_at > a ? s.updated_at : a, '');
+  const last = D.entries.concat(D.judges).reduce((a, s) => s.updated_at > a ? s.updated_at : a, '');
   $('sTime').textContent = last ? G.time(last) : '—';
   if (PIN) document.querySelectorAll('td.sc').forEach(td => td.onclick = () => openEd(td.dataset.k));
   drawTies();
@@ -216,26 +224,19 @@ function adminErr(e){
 let ED = null;
 function openEd(k){
   const [tid, gid] = k.split('_').map(Number), t = D.teams.find(x => x.id === tid), g = D.games.find(x => x.id === gid);
-  const s = D.scores.find(x => x.team_id === tid && x.game_id === gid);
-  ED = {tid, gid, s};
+  const row = R.rows.find(r => r.id === tid), c = row && row.cells[gid];
+  ED = {tid, gid, c};
   $('edT').textContent = t.name + '｜' + g.label + ' ' + g.name;
-  $('edInfo').textContent = s ? `目前 ${s.score} 分，${s.referee} 於 ${G.time(s.updated_at)} 填寫${s.locked ? '，已確認鎖定' : ''}` : '尚未填寫';
-  $('edV').value = s ? s.score : '';
-  $('edLock').textContent = s && s.locked ? '🔓 解除鎖定' : '🔒 確認鎖定';
-  $('edLock').disabled = $('edClr').disabled = !s;
-  $('edM').classList.add('on'); $('edV').focus();
+  $('edInfo').innerHTML = c ? `<b style="font-size:22px">${c.score == null ? '—' : c.score} 分</b>${c.complete ? '' : '（' + G.esc(c.wait || '進行中') + '）'}<br>${G.esc(c.detail)}<br><span class="muted">${c.referee ? G.esc(c.referee) + ' 於 ' + G.time(c.updated_at) + ' 填寫' : '只有照片評分'}${c.locked ? '，已確認鎖定' : ''}</span>` : '尚未填寫';
+  $('edLock').textContent = c && c.locked ? '🔓 解除鎖定' : '🔒 確認鎖定';
+  $('edLock').disabled = !(c && c.referee); $('edClr').disabled = !c;
+  $('edM').classList.add('on');
 }
-$('edV').onkeydown = e => { if (e.key === 'Enter') $('edSave').click(); };
-$('edSave').onclick = async () => {
-  const v = $('edV').value.trim();
-  if (!/^\d{1,4}$/.test(v)) return G.toast('請輸入 0～9999 的整數', true);
-  try { await G.rpc('submit_score', {p_pin: PIN, p_name: '管理員', p_team: ED.tid, p_game: ED.gid, p_score: +v, p_force: true}); $('edM').classList.remove('on'); G.toast('✓ 已儲存'); refresh(); } catch (e) { adminErr(e); }
-};
 $('edLock').onclick = async () => {
-  try { await G.rpc('admin_lock', {p_pin: PIN, p_team: ED.tid, p_game: ED.gid, p_locked: !ED.s.locked}); $('edM').classList.remove('on'); refresh(); } catch (e) { adminErr(e); }
+  try { await G.rpc('admin_lock', {p_pin: PIN, p_team: ED.tid, p_game: ED.gid, p_locked: !ED.c.locked}); $('edM').classList.remove('on'); refresh(); } catch (e) { adminErr(e); }
 };
 $('edClr').onclick = async () => {
-  if (!confirm('確定清除這一格的分數？')) return;
+  if (!confirm('確定清除這一隊這個遊戲的全部資料？')) return;
   try { await G.rpc('admin_clear', {p_pin: PIN, p_team: ED.tid, p_game: ED.gid}); $('edM').classList.remove('on'); refresh(); } catch (e) { adminErr(e); }
 };
 $('lockAll').onclick = async () => { try { const n = await G.rpc('admin_lock', {p_pin: PIN, p_team: null, p_game: null, p_locked: true}); G.toast(`✓ 已鎖定 ${n} 格`); refresh(); } catch (e) { adminErr(e); } };
@@ -250,7 +251,7 @@ $('posterBtn').onclick = async () => {
   await refresh();
   if (R.ties.length) { G.toast('有同分，請先決定名次，再產生海報', true); $('tieBox').scrollIntoView({behavior: 'smooth'}); return; }
   const miss = R.need - R.nFilled, unl = R.nFilled - R.nLocked;
-  if (miss && !confirm(`還有 ${miss} 格沒有分數，確定要產生海報嗎？`)) return;
+  if (miss && !confirm(`還有 ${miss} 格成績還沒完成，確定要產生海報嗎？`)) return;
   if (!miss && unl && !confirm(`還有 ${unl} 格尚未確認鎖定，確定要產生海報嗎？`)) return;
   $('pvT').value = localStorage.getItem('pvT') || '團隊競賽 成績揭曉';
   $('pvS').value = localStorage.getItem('pvS') || '';

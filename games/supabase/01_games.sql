@@ -1,7 +1,11 @@
 -- 遊戲分數儀表板：在「新的」Supabase 專案的 SQL Editor 整段貼上執行一次。
 -- ⚠️ 執行前先把下面兩組密碼改掉（裁判密碼、管理員密碼）。
+-- 計分規則依「2027年尾牙上午團康遊戲計畫書 v9」：裁判只上傳各關卡的原始資料，分數由網頁依規則換算。
 
 create extension if not exists pgcrypto with schema extensions;
+
+-- 舊版（只存總分）的資料表，若曾建立就移除
+drop table if exists public.scores cascade;
 
 -- ── 資料表 ──────────────────────────────────────────
 create table if not exists public.teams(
@@ -12,16 +16,26 @@ create table if not exists public.games(
   id      int primary key,
   label   text not null,          -- 遊戲一、備用遊戲一…
   name    text not null,          -- 反應大作戰…
-  backup  boolean not null default false   -- 備用遊戲：有玩才填分數；儀表板只顯示有分數的遊戲
+  backup  boolean not null default false
 );
-create table if not exists public.scores(
+-- 每隊每個遊戲一筆：各關卡的原始資料（剩餘人數、投中次數、時間…）
+create table if not exists public.entries(
   team_id    int not null references public.teams(id),
   game_id    int not null references public.games(id),
-  score      int not null check (score between 0 and 9999),
+  data       jsonb not null,
   referee    text not null,
   locked     boolean not null default false,  -- 管理員確認後鎖定
   updated_at timestamptz not null default now(),
   primary key(team_id, game_id)
+);
+-- 齊心大挑戰：每位裁判替每隊每關照片打的分數
+create table if not exists public.judge_scores(
+  team_id    int not null references public.teams(id),
+  stage      int not null check (stage between 1 and 3),
+  judge      text not null,
+  score      int not null check (score between 1 and 32),
+  updated_at timestamptz not null default now(),
+  primary key(team_id, stage, judge)
 );
 create table if not exists public.tiebreak(   -- 同分時管理員決定的先後
   team_id int primary key references public.teams(id),
@@ -49,20 +63,21 @@ insert into public.app_secret(kind,hash) values
 on conflict (kind) do update set hash=excluded.hash;
 -- ▲▲▲ 這裡改密碼 ▲▲▲
 
--- ── 權限：大家都能「看」分數，但只能透過下面的函式「寫」 ──
-alter table public.teams     enable row level security;
-alter table public.games     enable row level security;
-alter table public.scores    enable row level security;
-alter table public.tiebreak  enable row level security;
-alter table public.app_secret enable row level security;
-drop policy if exists r on public.teams;    create policy r on public.teams    for select using (true);
-drop policy if exists r on public.games;    create policy r on public.games    for select using (true);
-drop policy if exists r on public.scores;   create policy r on public.scores   for select using (true);
-drop policy if exists r on public.tiebreak; create policy r on public.tiebreak for select using (true);
+-- ── 權限：大家都能「看」，但只能透過下面的函式「寫」 ──
+alter table public.teams        enable row level security;
+alter table public.games        enable row level security;
+alter table public.entries      enable row level security;
+alter table public.judge_scores enable row level security;
+alter table public.tiebreak     enable row level security;
+alter table public.app_secret   enable row level security;
+drop policy if exists r on public.teams;        create policy r on public.teams        for select using (true);
+drop policy if exists r on public.games;        create policy r on public.games        for select using (true);
+drop policy if exists r on public.entries;      create policy r on public.entries      for select using (true);
+drop policy if exists r on public.judge_scores; create policy r on public.judge_scores for select using (true);
+drop policy if exists r on public.tiebreak;     create policy r on public.tiebreak     for select using (true);
 revoke all on public.app_secret from anon, authenticated;
 
 -- ── 函式 ────────────────────────────────────────────
--- 檢查密碼：回傳 'admin'、'referee' 或 null
 create or replace function public.check_pin(p_pin text) returns text
 language sql stable security definer set search_path = public, extensions as $$
   select case
@@ -70,47 +85,115 @@ language sql stable security definer set search_path = public, extensions as $$
     when exists(select 1 from app_secret where kind='referee' and hash = crypt(p_pin, hash)) then 'referee'
   end $$;
 
--- 送出分數。別人已填過同一格且 p_force=false 時，不寫入並回傳 conflict。
-create or replace function public.submit_score(p_pin text, p_name text, p_team int, p_game int, p_score int, p_force boolean default false)
+-- 小工具：值是 null 或範圍內的數字
+create or replace function public._num_ok(v jsonb, lo numeric, hi numeric) returns boolean
+language sql immutable as $$
+  select v is null or jsonb_typeof(v)='null' or (jsonb_typeof(v)='number' and (v#>>'{}')::numeric between lo and hi) $$;
+create or replace function public._int_ok(v jsonb, lo int, hi int) returns boolean
+language sql immutable as $$
+  select public._num_ok(v, lo, hi) and (v is null or jsonb_typeof(v)='null' or (v#>>'{}')::numeric = trunc((v#>>'{}')::numeric)) $$;
+create or replace function public._bool_ok(v jsonb) returns boolean
+language sql immutable as $$ select v is null or jsonb_typeof(v) in ('null','boolean') $$;
+
+-- 檢查各遊戲上傳的資料格式與範圍
+create or replace function public.check_entry(p_game int, d jsonb) returns void
+language plpgsql immutable as $$
+declare i int; prev int; v jsonb;
+begin
+  if jsonb_typeof(d) <> 'object' or length(d::text) > 2000 then raise exception '資料格式錯誤'; end if;
+  if p_game = 1 then          -- 反應大作戰：四關剩餘人數，只能越來越少
+    prev := 30;
+    foreach v in array array[d->'r1', d->'r2', d->'r3', d->'r4'] loop
+      if not _int_ok(v, 0, 30) then raise exception '剩餘人數要在 0～30 之間'; end if;
+      if v is not null and jsonb_typeof(v)='number' then
+        if (v#>>'{}')::int > prev then raise exception '後面關卡的剩餘人數不能比前面多'; end if;
+        prev := (v#>>'{}')::int;
+      end if;
+    end loop;
+  elsif p_game = 2 then       -- 拖鞋擲瓶鬼抓人：三輪投中人數、鬼有沒有抓到
+    for i in 0..2 loop
+      if not _int_ok(d->'hits'->i, 0, 10) then raise exception '投中人數要在 0～10 之間'; end if;
+      if not _bool_ok(d->'ghost'->i) then raise exception '資料格式錯誤'; end if;
+    end loop;
+  elsif p_game = 3 then       -- 球球相傳
+    if not _int_ok(d->'balls', 0, 6) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '球數要在 0～6 之間'; end if;
+    if not (_num_ok(d->'sprint', 0, 300) or (d->>'sprint') = '-1') then raise exception '速跑時間要在 5 分鐘內，超過請選未完成'; end if;
+    if not _num_ok(d->'relayT', 0, 600) then raise exception '接力時間要在 10 分鐘內'; end if;
+  elsif p_game = 4 then       -- 指尖逃脫戰：三輪抓到、逃脫次數
+    for i in 0..2 loop
+      if not _int_ok(d->'c'->i, 0, 16) or not _int_ok(d->'e'->i, 0, 16) then raise exception '次數要在 0～16 之間'; end if;
+    end loop;
+  elsif p_game = 5 then       -- 齊心大挑戰：三關是否 5 分鐘內完成
+    for i in 0..2 loop
+      if not _bool_ok(d->'done'->i) then raise exception '資料格式錯誤'; end if;
+    end loop;
+  else raise exception '找不到遊戲';
+  end if;
+end $$;
+
+-- 送出一隊一個遊戲的關卡資料。別的裁判已填過不同內容且 p_force=false 時，不寫入並回傳 conflict。
+create or replace function public.submit_entry(p_pin text, p_name text, p_team int, p_game int, p_data jsonb, p_force boolean default false)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
-declare r text := check_pin(p_pin); s scores%rowtype;
+declare r text := check_pin(p_pin); s entries%rowtype;
 begin
   if r is null then raise exception '密碼錯誤'; end if;
   if coalesce(trim(p_name),'')='' then raise exception '請填寫裁判姓名'; end if;
-  if p_score is null or p_score < 0 or p_score > 9999 then raise exception '分數要在 0～9999 之間'; end if;
-  if not exists(select 1 from games where id=p_game) or not exists(select 1 from teams where id=p_team) then raise exception '找不到隊伍或遊戲'; end if;
-  select * into s from scores where team_id=p_team and game_id=p_game for update;
+  if not exists(select 1 from teams where id=p_team) then raise exception '找不到隊伍'; end if;
+  perform check_entry(p_game, p_data);
+  select * into s from entries where team_id=p_team and game_id=p_game for update;
   if found then
-    if s.locked and r <> 'admin' then raise exception '這一格已由管理員確認鎖定，不能修改'; end if;
-    if not p_force and s.referee <> trim(p_name) and s.score <> p_score then
-      return jsonb_build_object('conflict', true, 'referee', s.referee, 'score', s.score, 'at', s.updated_at);
+    if s.locked and r <> 'admin' then raise exception '這個遊戲的成績已由管理員確認鎖定，不能修改'; end if;
+    if not p_force and s.referee <> trim(p_name) and s.data <> p_data then
+      return jsonb_build_object('conflict', true, 'referee', s.referee, 'at', s.updated_at);
     end if;
   end if;
-  insert into scores(team_id,game_id,score,referee,locked,updated_at)
-  values(p_team,p_game,p_score,trim(p_name),false,now())
-  on conflict (team_id,game_id) do update set score=excluded.score, referee=excluded.referee, updated_at=now(),
-    locked = case when r='admin' then scores.locked else false end;
+  insert into entries(team_id,game_id,data,referee,locked,updated_at)
+  values(p_team,p_game,p_data,trim(p_name),false,now())
+  on conflict (team_id,game_id) do update set data=excluded.data, referee=excluded.referee, updated_at=now(),
+    locked = case when r='admin' then entries.locked else false end;
   delete from tiebreak where true;   -- 分數變了，之前決定的同分順序作廢
   return jsonb_build_object('ok', true);
 end $$;
 
--- 管理員：鎖定 / 解鎖一格；p_team 或 p_game 為 null 時表示全部
+-- 齊心大挑戰照片評分：每位裁判替每隊每關打一個分數；p_score 為 null 表示刪除自己的評分
+create or replace function public.submit_judge(p_pin text, p_name text, p_team int, p_stage int, p_score int)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare r text := check_pin(p_pin); mx int := case when p_stage = 3 then 32 else 24 end;
+begin
+  if r is null then raise exception '密碼錯誤'; end if;
+  if coalesce(trim(p_name),'')='' then raise exception '請填寫裁判姓名'; end if;
+  if p_stage not between 1 and 3 or not exists(select 1 from teams where id=p_team) then raise exception '找不到隊伍或關卡'; end if;
+  if r <> 'admin' and exists(select 1 from entries where team_id=p_team and game_id=5 and locked) then
+    raise exception '這一隊的齊心大挑戰已確認鎖定，不能修改'; end if;
+  if p_score is null then
+    delete from judge_scores where team_id=p_team and stage=p_stage and judge=trim(p_name);
+  else
+    if p_score < 1 or p_score > mx then raise exception '評分要在 1～% 之間', mx; end if;
+    insert into judge_scores(team_id,stage,judge,score,updated_at) values(p_team,p_stage,trim(p_name),p_score,now())
+    on conflict (team_id,stage,judge) do update set score=excluded.score, updated_at=now();
+  end if;
+  delete from tiebreak where true;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- 管理員：鎖定 / 解鎖；p_team 或 p_game 為 null 時表示全部
 create or replace function public.admin_lock(p_pin text, p_team int, p_game int, p_locked boolean)
 returns int language plpgsql security definer set search_path = public, extensions as $$
 declare n int;
 begin
   if check_pin(p_pin) is distinct from 'admin' then raise exception '需要管理員密碼'; end if;
-  update scores set locked=p_locked
+  update entries set locked=p_locked
    where (p_team is null or team_id=p_team) and (p_game is null or game_id=p_game);
   get diagnostics n = row_count; return n;
 end $$;
 
--- 管理員：清除一格
+-- 管理員：清除一隊一個遊戲的資料（齊心大挑戰連同照片評分）
 create or replace function public.admin_clear(p_pin text, p_team int, p_game int)
 returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   if check_pin(p_pin) is distinct from 'admin' then raise exception '需要管理員密碼'; end if;
-  delete from scores where team_id=p_team and game_id=p_game;
+  delete from entries where team_id=p_team and game_id=p_game;
+  if p_game = 5 then delete from judge_scores where team_id=p_team; end if;
   delete from tiebreak where true;
 end $$;
 
@@ -123,17 +206,20 @@ begin
   insert into tiebreak(team_id,ord) select t, i from unnest(p_order) with ordinality as u(t,i);
 end $$;
 
--- 管理員：清空全部分數（活動前測試用）
+-- 管理員：清空全部成績（活動前測試用）
 create or replace function public.admin_reset(p_pin text)
 returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   if check_pin(p_pin) is distinct from 'admin' then raise exception '需要管理員密碼'; end if;
   delete from tiebreak where true;
-  delete from scores where true;
+  delete from judge_scores where true;
+  delete from entries where true;
 end $$;
 
+drop function if exists public.submit_score(text,text,int,int,int,boolean);
 revoke execute on function public.check_pin(text) from public;
-grant  execute on function public.check_pin(text), public.submit_score(text,text,int,int,int,boolean),
+grant  execute on function public.check_pin(text),
+  public.submit_entry(text,text,int,int,jsonb,boolean), public.submit_judge(text,text,int,int,int),
   public.admin_lock(text,int,int,boolean), public.admin_clear(text,int,int),
   public.admin_tiebreak(text,int[]), public.admin_reset(text) to anon, authenticated;
 

@@ -9,29 +9,34 @@ const err = e => { const m = (e && (e.message || e.error_description)) || String
 async function q(p){ const {data, error} = await p; if (error) throw err(error); return data; }
 
 G.load = async () => {
-  const [teams, games, scores, tb] = await Promise.all([
+  const [teams, games, entries, judges, tb] = await Promise.all([
     q(G.sb.from('teams').select('*').order('id')),
     q(G.sb.from('games').select('*').order('id')),
-    q(G.sb.from('scores').select('*')),
+    q(G.sb.from('entries').select('*')),
+    q(G.sb.from('judge_scores').select('*')),
     q(G.sb.from('tiebreak').select('*'))
   ]);
-  return {teams, games, scores, tb};
+  return {teams, games, entries, judges, tb};
 };
 G.rpc = (fn, args) => q(G.sb.rpc(fn, args));
 G.checkPin = pin => G.rpc('check_pin', {p_pin: pin});
 
-// 排名：有分數的遊戲（含備用遊戲）全部加總，高分在前。同分且管理員未決定先後 → 並列並標記 tie。
+// 排名：有資料的遊戲（含備用遊戲）分數全部加總，高分在前。同分且管理員未決定先後 → 並列並標記 tie。
 G.rank = d => {
-  // 只算有人填過分數的遊戲；一筆分數都沒有時，先顯示三個主要遊戲
-  const used = new Set(d.scores.map(s => s.game_id));
+  const S = SCORE.compute(d.teams, d.entries, d.judges);
+  // 只顯示有人填過資料的遊戲；一筆都沒有時，先顯示三個正式遊戲
+  const used = new Set(); Object.values(S).forEach(o => Object.keys(o).forEach(g => used.add(+g)));
   const main = used.size ? d.games.filter(g => used.has(g.id)) : d.games.filter(g => !g.backup);
-  const cell = {};
-  d.scores.forEach(s => cell[s.team_id + '_' + s.game_id] = s);
   const ord = {}; d.tb.forEach(t => ord[t.team_id] = t.ord);
   const rows = d.teams.map(t => {
     const cells = {}; let total = 0, filled = 0, locked = 0;
-    main.forEach(g => { const s = cell[t.id + '_' + g.id]; if (s) { cells[g.id] = s; total += s.score; filled++; if (s.locked) locked++; } });
-    return {id: t.id, name: t.name, cells, total, filled, locked};
+    main.forEach(g => {
+      const c = S[t.id][g.id]; if (!c) return;
+      const e = c.entry || {};
+      cells[g.id] = {score: c.score, complete: c.complete, detail: c.detail, wait: c.wait, locked: !!e.locked, referee: e.referee || '', updated_at: e.updated_at || ''};
+      total += c.score || 0; if (c.complete) filled++; if (e.locked) locked++;
+    });
+    return {id: t.id, name: t.name, cells, total, filled, locked, any: Object.keys(cells).length > 0};
   });
   rows.sort((a, b) => b.total - a.total || a.id - b.id);
   const groups = []; let i = 0;
@@ -42,7 +47,7 @@ G.rank = d => {
     if (resolved) g.sort((a, b) => ord[a.id] - ord[b.id]);
     g.forEach((r, k) => { r.rank = resolved ? i + 1 + k : i + 1; r.tie = g.length > 1 && !resolved; r.tbDone = resolved; });
     rows.splice(i, g.length, ...g);
-    if (g.length > 1) groups.push({total: g[0].total, teams: g, resolved, active: g.some(r => r.filled > 0)});
+    if (g.length > 1) groups.push({total: g[0].total, teams: g, resolved, active: g.some(r => r.any)});
     i = j;
   }
   const need = main.length * d.teams.length;

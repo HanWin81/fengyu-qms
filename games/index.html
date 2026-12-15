@@ -3,78 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>裁判輸入分數</title>
+<title>裁判輸入成績</title>
 <link rel="stylesheet" href="css.css">
 <style>
-main{max-width:640px;margin:0 auto;padding:16px}
+main{max-width:640px;margin:0 auto;padding:14px}
 #login .card{margin-top:20px}
 #login label{display:block;font-weight:700;margin:12px 0 6px}
+select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 12px;width:100%;background:#fff}
 #who{font-size:14px;opacity:.9}
-.games{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 16px}
-.gbtn{background:#fff;color:#14213d;border:2px solid #c6d2e3;text-align:left;padding:12px 14px;line-height:1.3}
-.gbtn b{display:block;font-size:13px;color:#1f5fbf}
-.gbtn.on{border-color:#1f5fbf;background:#1f5fbf;color:#fff}
-.gbtn.on b{color:#ffe27a}
-.gbtn.bk{border-style:dashed}
-.team{display:grid;grid-template-columns:1fr 92px 74px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid #e6ecf5}
-.team:last-child{border-bottom:0}
-.team .nm{font-weight:900;font-size:17px}
-.team .cur{font-size:13px;color:#6b7a90;margin-top:2px}
-.team .cur.has{color:#1d8a4e;font-weight:700}
-.team input{text-align:center;font-size:20px;font-weight:700;padding:8px 4px}
-.team button{padding:10px 0}
-.team.lock input,.team.lock button{opacity:.5}
-.prog{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.bar{height:8px;background:#e6ecf5;border-radius:9px;overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;background:#1d8a4e}
+.teamBar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.teamBar b{font-size:22px;font-weight:900;color:#0d3b8a}
+.teamBar select{width:auto;flex:1;font-weight:700}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scroll-snap-type:x mandatory}
+.tab{flex:none;background:#fff;color:#14213d;border:2px solid #c6d2e3;padding:8px 12px;line-height:1.25;text-align:left;scroll-snap-align:start;min-height:44px}
+.tab small{display:block;font-size:12px;color:#1f5fbf}
+.tab.on{background:#1f5fbf;color:#fff;border-color:#1f5fbf}.tab.on small{color:#ffe27a}
+.tab.bk{border-style:dashed}
+.tab i{font-style:normal;font-size:12px;margin-left:4px}
+.rule{font-size:13px;color:#4b5b73;background:#f2f6fc;border-radius:10px;padding:10px 12px;margin-bottom:12px;line-height:1.55}
+.sec{border-top:1px solid #e6ecf5;padding:12px 0}
+.sec:first-of-type{border-top:0}
+.sec h4{margin:0 0 8px;font-size:16px}
+.fld{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:6px 0}
+.fld .lb{font-size:15px}
+.fld input[type=number]{width:96px;text-align:center;font-size:20px;font-weight:700;padding:8px 4px}
+.tm{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tm input[type=number]{width:70px}
+.tm label{font-size:14px;display:flex;gap:4px;align-items:center;white-space:nowrap}
+.tm input[type=checkbox]{width:20px;height:20px}
+.yn{display:flex;gap:6px}
+.yn button{background:#fff;color:#14213d;border:2px solid #c6d2e3;padding:8px 12px;min-width:76px}
+.yn button.on{background:#1d8a4e;border-color:#1d8a4e;color:#fff}
+.yn button.on.no{background:#d6452f;border-color:#d6452f}
+.res{display:flex;justify-content:space-between;align-items:center;background:#0d3b8a;color:#fff;border-radius:12px;padding:12px 16px;margin-top:8px;gap:10px}
+.res b{font-size:30px;font-weight:900;color:#ffd23f}
+.res small{display:block;opacity:.85;font-size:12px;line-height:1.4}
+.saved{font-size:13px;margin:10px 0 4px;color:#6b7a90}
+.saved.has{color:#1d8a4e;font-weight:700}
+.saved.dirty{color:#b86e00;font-weight:700}
+#sendBtn{width:100%;padding:14px;font-size:18px;margin-top:6px}
+.jrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,54px) 52px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #e6ecf5}
+.jrow input{text-align:center;padding:8px 2px;font-weight:700;font-size:17px}
+.jrow .nm{font-weight:900;font-size:15px}
+.jrow small{display:block;font-size:11px;color:#6b7a90;font-weight:500}
+.jhead{font-size:12px;color:#6b7a90;font-weight:700;text-align:center}
+.jrow button{padding:8px 0;font-size:14px}
+.lockNote{background:#fff3d6;color:#7a4b00;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;margin-bottom:10px}
 </style>
 </head>
 <body>
-<div class="top"><h1>🏁 裁判輸入分數</h1><span class="sp"></span><span id="who"></span><a href="board.html">看儀表板 →</a></div>
+<div class="top"><h1>🏁 裁判輸入成績</h1><span class="sp"></span><span id="who"></span><a href="board.html">看儀表板 →</a></div>
 <main>
   <div id="nocfg" class="card nocfg" hidden><h2>尚未設定資料庫</h2><p class="muted">請先在 games/js/config.js 填入 Supabase 的 Project URL 和 Publishable key。</p></div>
 
   <section id="login" hidden>
     <div class="card">
       <h2 style="margin:0 0 4px">裁判登入</h2>
-      <div class="muted">輸入你的姓名和活動主辦提供的裁判密碼。</div>
+      <div class="muted">輸入姓名、裁判密碼，並選擇你負責的隊伍。</div>
       <label for="lgName">裁判姓名</label><input id="lgName" maxlength="20" autocomplete="name" placeholder="例如：王小明">
       <label for="lgPin">裁判密碼</label><input id="lgPin" type="password" autocomplete="off">
+      <label for="lgTeam">負責隊伍</label><select id="lgTeam"></select>
       <div class="err" id="lgErr"></div>
       <button id="lgBtn" style="width:100%;margin-top:6px">進入</button>
     </div>
   </section>
 
   <section id="app" hidden>
-    <div class="muted" style="margin:4px 0 8px">1. 選擇遊戲</div>
-    <div class="games" id="games"></div>
-    <div class="card">
-      <div class="prog"><div><b id="gTitle"></b><div class="muted" id="gProg"></div></div><button class="ghost" id="outBtn" style="padding:6px 12px;font-size:14px">登出</button></div>
-      <div class="bar"><i id="gBar" style="width:0"></i></div>
-      <div class="muted" style="margin-top:12px">2. 輸入各隊分數，按「送出」</div>
-      <div id="teams"></div>
-    </div>
+    <div class="teamBar"><span class="muted">負責隊伍</span><select id="teamSel" aria-label="負責隊伍"></select><button class="ghost" id="outBtn" style="padding:6px 12px;font-size:14px">登出</button></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="card" id="pane"></div>
   </section>
 </main>
 
 <div class="modal" id="cf"><div class="card">
-  <h3>⚠️ 這一格已經有分數</h3>
+  <h3>⚠️ 這個遊戲已經有成績</h3>
   <p id="cfMsg"></p>
-  <div class="row end"><button class="ghost" id="cfNo">取消</button><button class="warn" id="cfYes">改成我的分數</button></div>
+  <div class="row end"><button class="ghost" id="cfNo">取消</button><button class="warn" id="cfYes">改成我的資料</button></div>
 </div></div>
 
 <script src="../js/supabase.js"></script>
 <script src="js/config.js"></script>
+<script src="js/score.js"></script>
 <script src="js/game.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, GID = +(localStorage.getItem('gameSel') || 0);
+const TEAMS0 = ['總公司一隊','總公司二隊','北工處一隊','北工處二隊','宜蘭工程處','中區工程處','臺南工程處','高屏工程處'];
+const R3 = [0, 1, 2], CN = ['一', '二', '三'];
+// 各遊戲的輸入欄位（依計畫書 v9）
+const FORMS = {
+  1: {rule: '四關結束後依剩餘人數計分：26 人以上 100 分、10～25 人 80 分、9 人以下 60 分。每關結束填一次剩餘人數。',
+      secs: [['第一關 左右聽令', 'r1'], ['第二關 數字抱團', 'r2'], ['第三關 超級記憶', 'r3'], ['第四關 神隊友回歸', 'r4']].map(([h, k]) => ({h, f: [{t: 'int', k, lab: '剩餘人數', max: 30, unit: '人'}]}))},
+  2: {rule: '投擲分＝三輪投中總人數 × 7 ÷ 3（四捨五入，最高 70 分）；每輪的鬼抓到人得 10 分（三輪最高 30 分）。',
+      secs: R3.map(i => ({h: `第${CN[i]}輪`, f: [{t: 'int', k: 'hits.' + i, lab: '投中瓶子的人數', max: 10, unit: '人'}, {t: 'bool', k: 'ghost.' + i, lab: '鬼有沒有抓到人', yes: '有抓到', no: '沒抓到'}]}))},
+  3: {rule: '第一關取出 6 顆得 40 分，少一顆扣 5 分。速跑依時間排名：第 1 名 20 分，第 2～8 名 9～3 分。接力先比傳到的球數，6 顆都傳完再比時間：第 1～8 名 40～5 分。成績一樣並列同名次、同分。排名分要等 8 隊都填完才會算出。',
+      secs: [{h: '第一關 智取球來（10 分鐘）', f: [{t: 'int', k: 'balls', lab: '取出的球數', max: 6, unit: '顆'}]},
+             {h: '第二關 速跑（5 分鐘）', f: [{t: 'time', k: 'sprint', lab: '6 顆球送完的時間', max: 300, dnf: true}]},
+             {h: '第二關 20 人接力（10 分鐘）', f: [{t: 'int', k: 'relayBalls', lab: '傳到最後一位的球數', max: 6, unit: '顆'}, {t: 'time', k: 'relayT', lab: '6 顆都傳完的時間（沒傳完不用填）', max: 600}]}]},
+  4: {rule: '每輪每人抓到手指 1 分、成功逃脫 1 分，一輪全隊最高 32 分；三輪加總，任一輪拿滿 32 分再加 4 分，最高 100 分。',
+      secs: R3.map(i => ({h: `第${CN[i]}輪`, f: [{t: 'int', k: 'c.' + i, lab: '全隊抓到手指的次數', max: 16, unit: '次'}, {t: 'int', k: 'e.' + i, lab: '全隊成功逃脫的次數', max: 16, unit: '次'}]}))},
+  5: {rule: '每關 5 分鐘內完成得分（數字、文字各 6 分，仿生 8 分）＋ 8 位裁判照片評分的平均（四捨五入）。照片評分請到「照片評分」分頁。',
+      secs: SCORE.G5.map((s, i) => ({h: s.name, f: [{t: 'bool', k: 'done.' + i, lab: '5 分鐘內完成', yes: '完成', no: '未完成'}]}))}
+};
+let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = localStorage.getItem('gameTab') || '1', DIRTY = false;
 
+$('lgTeam').innerHTML = TEAMS0.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
 if (!G.ready) $('nocfg').hidden = false;
 else if (ME) start(); else showLogin();
 
-function showLogin(){ $('app').hidden = true; $('login').hidden = false; $('who').textContent = ''; if (ME) $('lgName').value = ME.name; }
-
+function showLogin(){ $('app').hidden = true; $('login').hidden = false; $('who').textContent = ''; }
 $('lgBtn').onclick = async () => {
   const name = $('lgName').value.trim(), pin = $('lgPin').value;
   $('lgErr').textContent = '';
@@ -84,12 +120,13 @@ $('lgBtn').onclick = async () => {
   try {
     const role = await G.checkPin(pin);
     if (!role) { $('lgErr').textContent = '密碼不正確'; return; }
-    ME = {name, pin, role}; localStorage.setItem('gameRef', JSON.stringify(ME)); start();
+    ME = {name, pin, role, team: +$('lgTeam').value}; save(); start();
   } catch (e) { $('lgErr').textContent = e.message; }
   finally { $('lgBtn').disabled = false; }
 };
 $('lgPin').onkeydown = e => { if (e.key === 'Enter') $('lgBtn').click(); };
-$('outBtn').onclick = () => { localStorage.removeItem('gameRef'); $('lgPin').value = ''; showLogin(); ME = null; clearInterval(TIMER); };
+$('outBtn').onclick = () => { if (ME) $('lgName').value = ME.name; localStorage.removeItem('gameRef'); ME = null; $('lgPin').value = ''; clearInterval(TIMER); showLogin(); };
+function save(){ localStorage.setItem('gameRef', JSON.stringify(ME)); }
 
 async function start(){
   $('login').hidden = true; $('app').hidden = false;
@@ -97,71 +134,152 @@ async function start(){
   await refresh(true);
   clearInterval(TIMER); TIMER = setInterval(() => refresh(false), 5000);
 }
-
 async function refresh(first){
   if (!ME) return;
   try { D = await G.load(); } catch (e) { if (first) G.toast(e.message, true); return; }
-  if (!D.games.some(g => g.id === GID)) GID = D.games[0].id;
-  drawGames(); drawTeams(first);
+  $('teamSel').innerHTML = D.teams.map(t => `<option value="${t.id}"${t.id === ME.team ? ' selected' : ''}>${G.esc(t.name)}</option>`).join('');
+  drawTabs();
+  if (first || !DIRTY) drawPane(); else drawStatus();
 }
+$('teamSel').onchange = async () => {
+  if (DIRTY && !(await askLeave())) { $('teamSel').value = ME.team; return; }
+  ME.team = +$('teamSel').value; save(); DIRTY = false; drawTabs(); drawPane();
+};
+async function askLeave(){ return confirm('還有資料沒送出，確定要離開嗎？'); }
 
-function drawGames(){
-  $('games').innerHTML = D.games.map(g =>
-    `<button class="gbtn${g.id === GID ? ' on' : ''}${g.backup ? ' bk' : ''}" data-g="${g.id}"><b>${G.esc(g.label)}${g.backup ? '・有玩才填' : ''}</b>${G.esc(g.name)}</button>`).join('');
-  $('games').querySelectorAll('.gbtn').forEach(b => b.onclick = () => { GID = +b.dataset.g; localStorage.setItem('gameSel', GID); drawGames(); drawTeams(true); });
-}
-
-function drawTeams(full){
-  const g = D.games.find(x => x.id === GID);
-  const sc = {}; D.scores.filter(s => s.game_id === GID).forEach(s => sc[s.team_id] = s);
-  const n = Object.keys(sc).length;
-  $('gTitle').textContent = g.label + '　' + g.name;
-  $('gProg').textContent = `已填 ${n} / ${D.teams.length} 隊`;
-  $('gBar').style.width = (n / D.teams.length * 100) + '%';
-  if (full) {
-    $('teams').innerHTML = D.teams.map(t => `<div class="team" id="t${t.id}">
-      <div><div class="nm">${G.esc(t.name)}</div><div class="cur"></div></div>
-      <input type="number" inputmode="numeric" min="0" max="9999" step="1" aria-label="${G.esc(t.name)} 分數">
-      <button>送出</button></div>`).join('');
-    D.teams.forEach(t => {
-      const row = $('t' + t.id), inp = row.querySelector('input');
-      row.querySelector('button').onclick = () => send(t, inp);
-      inp.onkeydown = e => { if (e.key === 'Enter') send(t, inp); };
-    });
-  }
-  D.teams.forEach(t => {
-    const row = $('t' + t.id), s = sc[t.id], cur = row.querySelector('.cur'), inp = row.querySelector('input');
-    const locked = s && s.locked && ME.role !== 'admin';
-    row.classList.toggle('lock', !!locked);
-    inp.disabled = row.querySelector('button').disabled = !!locked;
-    cur.className = 'cur' + (s ? ' has' : '');
-    cur.textContent = s ? `目前 ${s.score} 分・${s.referee}・${G.time(s.updated_at)}${s.locked ? '・🔒已確認' : ''}` : '尚未填寫';
-    if (full && s) inp.value = s.score;
-    else if (s && document.activeElement !== inp && !inp.dataset.dirty) inp.value = s.score;
-    inp.oninput = () => inp.dataset.dirty = 1;
+const entry = (tid, gid) => D.entries.find(e => e.team_id === tid && e.game_id === gid);
+function drawTabs(){
+  const S = SCORE.compute(D.teams, D.entries, D.judges)[ME.team] || {};
+  const tabs = D.games.map(g => { const c = S[g.id]; const mark = c ? (c.complete ? '<i>✓</i>' : '<i>…</i>') : '';
+    return `<button class="tab${String(g.id) === TAB ? ' on' : ''}${g.backup ? ' bk' : ''}" data-t="${g.id}"><small>${G.esc(g.label)}${mark}</small>${G.esc(g.name)}</button>`; });
+  tabs.push(`<button class="tab${TAB === 'judge' ? ' on' : ''} bk" data-t="judge"><small>齊心大挑戰</small>照片評分</button>`);
+  $('tabs').innerHTML = tabs.join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = async () => {
+    if (b.dataset.t === TAB) return;
+    if (DIRTY && !(await askLeave())) return;
+    TAB = b.dataset.t; localStorage.setItem('gameTab', TAB); DIRTY = false; drawTabs(); drawPane();
   });
 }
 
-async function send(t, inp, force){
-  const v = inp.value.trim();
-  if (!/^\d{1,4}$/.test(v)) { G.toast('請輸入 0～9999 的整數', true); inp.focus(); return; }
-  const btn = inp.nextElementSibling; btn.disabled = true;
+// ── 讀寫表單 ──
+const getP = (o, k) => k.split('.').reduce((a, x) => a == null ? undefined : a[x], o);
+function setP(o, k, v){ const p = k.split('.'); if (p.length === 1) o[k] = v; else { o[p[0]] = o[p[0]] || [null, null, null]; o[p[0]][+p[1]] = v; } }
+function fieldHtml(f, v){
+  const id = 'f_' + f.k.replace('.', '_');
+  if (f.t === 'int') return `<div class="fld"><span class="lb">${f.lab}</span><span><input id="${id}" type="number" inputmode="numeric" min="0" max="${f.max}" value="${v == null ? '' : v}"> ${f.unit}</span></div>`;
+  if (f.t === 'bool') return `<div class="fld"><span class="lb">${f.lab}</span><span class="yn" id="${id}" data-v="${v == null ? '' : v}"><button type="button" data-b="true" class="${v === true ? 'on' : ''}">${f.yes}</button><button type="button" data-b="false" class="no${v === false ? ' on' : ''}">${f.no}</button></span></div>`;
+  const dnf = v === -1, m = v != null && v >= 0 ? Math.floor(v / 60) : '', s = v != null && v >= 0 ? Math.round((v - m * 60) * 10) / 10 : '';
+  return `<div class="fld" style="grid-template-columns:1fr"><span class="lb">${f.lab}</span><span class="tm" id="${id}"><input type="number" inputmode="numeric" min="0" max="${Math.floor(f.max / 60)}" value="${m}" aria-label="分"> 分 <input type="number" inputmode="decimal" min="0" max="59.9" step="0.1" value="${s}" aria-label="秒"> 秒${f.dnf ? `<label><input type="checkbox"${dnf ? ' checked' : ''}> 未完成</label>` : ''}</span></div>`;
+}
+function readForm(gid){
+  const d = {}; let err = '';
+  FORMS[gid].secs.forEach(sec => sec.f.forEach(f => {
+    const el = $('f_' + f.k.replace('.', '_')); let v = null;
+    if (f.t === 'int') { const s = el.value.trim(); if (s !== '') { v = Number(s); if (!Number.isInteger(v) || v < 0 || v > f.max) { err = err || `${sec.h}「${f.lab}」要在 0～${f.max} 之間`; v = null; } } }
+    else if (f.t === 'bool') v = el.dataset.v === '' ? null : el.dataset.v === 'true';
+    else {
+      const [mi, si] = el.querySelectorAll('input[type=number]'), cb = el.querySelector('input[type=checkbox]');
+      if (cb && cb.checked) v = -1;
+      else if (mi.value.trim() !== '' || si.value.trim() !== '') {
+        const m = Number(mi.value || 0), s = Number(si.value || 0);
+        if (!(m >= 0) || !(s >= 0) || s >= 60) err = err || `${sec.h} 時間格式不對（秒要小於 60）`;
+        else { v = Math.round((m * 60 + s) * 10) / 10; if (v > f.max) { err = err || `${sec.h} 時間超過 ${f.max / 60} 分鐘${f.dnf ? '，請勾「未完成」' : ''}`; v = null; } }
+      }
+    }
+    setP(d, f.k, v);
+  }));
+  if (gid == 1) { let p = 30; ['r1', 'r2', 'r3', 'r4'].forEach(k => { if (d[k] != null) { if (d[k] > p) err = err || '後面關卡的剩餘人數不能比前面多'; p = d[k]; } }); }
+  if (gid == 3) { if (d.relayBalls === 6 && d.relayT == null) err = err || '接力 6 顆都傳完了，請填完成時間'; if (d.relayBalls != null && d.relayBalls < 6) d.relayT = null; }
+  return {d, err};
+}
+
+function drawPane(){
+  if (TAB === 'judge') return drawJudge();
+  const gid = +TAB, g = D.games.find(x => x.id === gid), F = FORMS[gid], e = entry(ME.team, gid), data = e ? e.data : {};
+  const locked = e && e.locked && ME.role !== 'admin';
+  $('pane').innerHTML = `<h3 style="margin:0 0 8px">${G.esc(g.label)}　${G.esc(g.name)}</h3>
+    ${locked ? '<div class="lockNote">🔒 管理員已確認鎖定，不能修改。</div>' : ''}
+    <div class="rule">${F.rule}</div>
+    ${F.secs.map(sec => `<div class="sec"><h4>${sec.h}</h4>${sec.f.map(f => fieldHtml(f, getP(data, f.k))).join('')}</div>`).join('')}
+    <div class="res"><div>依目前輸入<small id="resDet"></small></div><b id="resPts">—</b></div>
+    <div class="saved" id="saved"></div>
+    <button id="sendBtn">送出 ${G.esc(g.label)} 成績</button>`;
+  $('pane').querySelectorAll('input,button').forEach(x => { if (locked && x.id !== 'outBtn') x.disabled = true; });
+  $('pane').querySelectorAll('.yn').forEach(yn => yn.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const v = yn.dataset.v === b.dataset.b ? '' : b.dataset.b; yn.dataset.v = v;
+    yn.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.b === v)); changed();
+  }));
+  $('pane').querySelectorAll('input').forEach(x => x.oninput = x.onchange = changed);
+  $('sendBtn').onclick = () => send(gid);
+  DIRTY = false; preview(); drawStatus();
+}
+function changed(){ DIRTY = true; preview(); drawStatus(); }
+function preview(){
+  const gid = +TAB, {d} = readForm(gid);
+  const ents = D.entries.filter(e => !(e.team_id === ME.team && e.game_id === gid)).concat([{team_id: ME.team, game_id: gid, data: d}]);
+  const c = SCORE.compute(D.teams, ents, D.judges)[ME.team][gid];
+  $('resPts').textContent = c && c.score != null ? c.score + ' 分' : '—';
+  $('resDet').textContent = c ? c.detail + (c.wait ? '（' + c.wait + '）' : '') : '';
+}
+function drawStatus(){
+  if (TAB === 'judge') return;
+  const e = entry(ME.team, +TAB), el = $('saved'); if (!el) return;
+  if (DIRTY) { el.className = 'saved dirty'; el.textContent = '● 有修改尚未送出'; return; }
+  el.className = 'saved' + (e ? ' has' : '');
+  el.textContent = e ? `✓ 已送出：${e.referee}・${G.time(e.updated_at)}${e.locked ? '・🔒已確認' : ''}` : '尚未送出';
+}
+async function send(gid, force){
+  const {d, err} = readForm(gid);
+  if (err) return G.toast(err, true);
+  const btn = $('sendBtn'); btn.disabled = true;
   try {
-    const r = await G.rpc('submit_score', {p_pin: ME.pin, p_name: ME.name, p_team: t.id, p_game: GID, p_score: +v, p_force: !!force});
+    const r = await G.rpc('submit_entry', {p_pin: ME.pin, p_name: ME.name, p_team: ME.team, p_game: gid, p_data: d, p_force: !!force});
     if (r && r.conflict) {
-      $('cfMsg').innerHTML = `<b>${G.esc(t.name)}</b> 這一格已由 <b>${G.esc(r.referee)}</b> 填了 <b>${r.score}</b> 分（${G.time(r.at)}）。<br>要改成你輸入的 <b>${+v}</b> 分嗎？`;
+      $('cfMsg').innerHTML = `這一隊的這個遊戲已由 <b>${G.esc(r.referee)}</b> 在 ${G.time(r.at)} 送出不同的資料。<br>要改成你現在輸入的內容嗎？`;
       $('cf').classList.add('on');
-      $('cfYes').onclick = () => { $('cf').classList.remove('on'); send(t, inp, true); };
-      $('cfNo').onclick = () => { $('cf').classList.remove('on'); delete inp.dataset.dirty; drawTeams(false); };
+      $('cfYes').onclick = () => { $('cf').classList.remove('on'); send(gid, true); };
+      $('cfNo').onclick = () => $('cf').classList.remove('on');
       return;
     }
-    delete inp.dataset.dirty;
-    G.toast(`✓ ${t.name} ${+v} 分 已送出`);
-    await refresh(false);
+    DIRTY = false; G.toast('✓ 已送出');
+    await refresh(false); drawPane();
   } catch (e) {
-    if (/密碼錯誤/.test(e.message)) { G.toast('裁判密碼已變更，請重新登入', true); localStorage.removeItem('gameRef'); ME = null; showLogin(); }
+    if (/密碼錯誤/.test(e.message)) { G.toast('裁判密碼已變更，請重新登入', true); $('outBtn').click(); }
     else G.toast(e.message, true);
-  } finally { btn.disabled = false; if (ME) drawTeams(false); }
+  } finally { if ($('sendBtn')) $('sendBtn').disabled = false; }
+}
+
+// ── 齊心大挑戰 照片評分：每位裁判替 8 隊打分 ──
+function drawJudge(){
+  const mine = (t, s) => D.judges.find(j => j.team_id === t && j.stage === s && j.judge === ME.name);
+  const cnt = (t, s) => D.judges.filter(j => j.team_id === t && j.stage === s).length;
+  $('pane').innerHTML = `<h3 style="margin:0 0 8px">齊心大挑戰　照片評分</h3>
+    <div class="rule">看 LINE 群組裡各隊的成果照片，依相似度、整齊度打分：數字、文字 1～24 分，仿生 1～32 分。每隊的分數取 ${SCORE.JUDGES} 位裁判的平均（四捨五入）。這裡只會存「${G.esc(ME.name)}」自己的評分。</div>
+    <div class="jrow jhead"><span></span>${SCORE.G5.map(s => `<span>${s.name.slice(0, 2)}<br>1～${s.max}</span>`).join('')}<span></span></div>
+    ${D.teams.map(t => `<div class="jrow" data-t="${t.id}"><span class="nm">${G.esc(t.name)}<small>已評 ${[1, 2, 3].map(s => cnt(t.id, s)).join('/')} 位</small></span>
+      ${[1, 2, 3].map(s => { const m = mine(t.id, s); return `<input type="number" inputmode="numeric" min="1" max="${SCORE.G5[s - 1].max}" value="${m ? m.score : ''}" data-s="${s}" aria-label="${G.esc(t.name)} ${SCORE.G5[s - 1].name}">`; }).join('')}
+      <button>送出</button></div>`).join('')}
+    <div class="saved" id="jSaved"></div>`;
+  const lockedT = t => { const e = entry(t, 5); return e && e.locked && ME.role !== 'admin'; };
+  $('pane').querySelectorAll('.jrow[data-t]').forEach(row => {
+    const tid = +row.dataset.t;
+    if (lockedT(tid)) row.querySelectorAll('input,button').forEach(x => x.disabled = true);
+    row.querySelectorAll('input').forEach(x => x.oninput = () => DIRTY = true);
+    row.querySelector('button').onclick = async () => {
+      const b = row.querySelector('button'); b.disabled = true;
+      try {
+        for (const inp of row.querySelectorAll('input')) {
+          const s = +inp.dataset.s, mx = SCORE.G5[s - 1].max, v = inp.value.trim(), m = mine(tid, s);
+          if (v === '' && !m) continue;
+          if (v !== '' && !(Number.isInteger(+v) && +v >= 1 && +v <= mx)) throw new Error(`${SCORE.G5[s - 1].name} 要在 1～${mx} 之間`);
+          if (m && v !== '' && +v === m.score) continue;
+          await G.rpc('submit_judge', {p_pin: ME.pin, p_name: ME.name, p_team: tid, p_stage: s, p_score: v === '' ? null : +v});
+        }
+        DIRTY = false; G.toast('✓ ' + D.teams.find(t => t.id === tid).name + ' 評分已送出');
+        await refresh(false); drawPane();
+      } catch (e) { G.toast(e.message, true); } finally { b.disabled = false; }
+    };
+  });
 }
 </script>
 </body>
