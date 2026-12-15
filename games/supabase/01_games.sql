@@ -117,7 +117,7 @@ begin
     end loop;
   elsif p_game = 3 then       -- 球球相傳
     if not _int_ok(d->'balls', 0, 6) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '球數要在 0～6 之間'; end if;
-    if not (_num_ok(d->'sprint', 0, 300) or (d->>'sprint') = '-1') then raise exception '速跑時間要在 5 分鐘內，超過請選未完成'; end if;
+    if not _num_ok(d->'sprint', 0, 3600) then raise exception '速跑時間格式不對'; end if;
     if not _num_ok(d->'relayT', 0, 600) then raise exception '接力時間要在 10 分鐘內'; end if;
   elsif p_game = 4 then       -- 指尖逃脫戰：三輪抓到、逃脫次數
     for i in 0..2 loop
