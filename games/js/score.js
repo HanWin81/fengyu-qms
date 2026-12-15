@@ -33,21 +33,21 @@ function g2(d){
 function g3all(teams, E){
   const d = id => (E[id] || {})[3] ? E[id][3].data : null;
   const sp = teams.map(t => ({id: t.id, v: d(t.id) ? num(d(t.id).sprint) : null}));
-  const rl = teams.map(t => ({id: t.id, b: d(t.id) ? num(d(t.id).relayBalls) : null, t: d(t.id) ? num(d(t.id).relayT) : null}));
+  const rl = teams.map(t => ({id: t.id, t: d(t.id) ? num(d(t.id).relayT) : null}));
   const spReady = sp.every(x => x.v != null);
-  const rlReady = rl.every(x => x.b != null && (x.b < 6 || x.t != null));
+  const rlReady = rl.every(x => x.t != null);
   const spKey = x => x.v === -1 ? Infinity : x.v;
   const spR = spReady ? compRank(sp, (a, b) => spKey(a) < spKey(b)) : {};
-  const rlR = rlReady ? compRank(rl, (a, b) => a.b > b.b || (a.b === 6 && b.b === 6 && a.t < b.t)) : {};
+  const rlR = rlReady ? compRank(rl, (a, b) => a.t < b.t) : {};
   const out = {};
   teams.forEach(t => {
     const x = d(t.id); if (!x) return;
     const balls = num(x.balls), s1 = balls == null ? null : 40 - 5 * (6 - balls);
     const s2 = spReady ? SPRINT[spR[t.id] - 1] : null, s3 = rlReady ? RELAY[rlR[t.id] - 1] : null;
     const any = s1 != null || s2 != null || s3 != null;
-    const waitOthers = (!spReady && num(x.sprint) != null) || (!rlReady && num(x.relayBalls) != null);
+    const waitOthers = (!spReady && num(x.sprint) != null) || (!rlReady && num(x.relayT) != null);
     out[t.id] = {score: any ? (s1 || 0) + (s2 || 0) + (s3 || 0) : null, complete: s1 != null && s2 != null && s3 != null,
-      detail: `取球 ${balls == null ? '—' : balls + '顆'}（${s1 == null ? '—' : s1}）・速跑 ${fmtT(num(x.sprint))}（${s2 == null ? '—' : '第' + spR[t.id] + '名 ' + s2}）・接力 ${num(x.relayBalls) == null ? '—' : x.relayBalls + '顆'}${num(x.relayT) != null ? ' ' + fmtT(x.relayT) : ''}（${s3 == null ? '—' : '第' + rlR[t.id] + '名 ' + s3}）`,
+      detail: `取球 ${balls == null ? '—' : balls + '顆'}（${s1 == null ? '—' : s1}）・速跑 ${fmtT(num(x.sprint))}（${s2 == null ? '—' : '第' + spR[t.id] + '名 ' + s2}）・接力 ${fmtT(num(x.relayT))}（${s3 == null ? '—' : '第' + rlR[t.id] + '名 ' + s3}）`,
       wait: waitOthers ? '排名分等 8 隊都填完' : ''};
   });
   return out;
