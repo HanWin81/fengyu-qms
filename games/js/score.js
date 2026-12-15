@@ -78,7 +78,8 @@ function g5(d, js){
 
 // 全部算好：{ [隊伍id]: { [遊戲id]: {score, complete, detail, wait, entry} } }
 function compute(teams, entries, judges){
-  const E = {}; entries.forEach(e => { (E[e.team_id] = E[e.team_id] || {})[e.game_id] = e; });
+  const ids = new Set(teams.map(t => t.id));
+  const E = {}; entries.filter(e => ids.has(e.team_id)).forEach(e => { (E[e.team_id] = E[e.team_id] || {})[e.game_id] = e; });
   const r3 = g3all(teams, E), out = {};
   teams.forEach(t => {
     const o = out[t.id] = {}, e = E[t.id] || {};

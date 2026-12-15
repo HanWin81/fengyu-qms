@@ -108,9 +108,9 @@ let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = n
 
 $('lgTeam').innerHTML = TEAMS0.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
 if (!G.ready) $('nocfg').hidden = false;
-else if (ME) start(); else showLogin();
+else if (ME && ME.team) start(); else showLogin();
 
-function showLogin(){ $('app').hidden = true; $('login').hidden = false; $('who').textContent = ''; }
+function showLogin(){ $('app').hidden = true; $('login').hidden = false; $('who').textContent = ''; if (ME && ME.name) $('lgName').value = ME.name; }
 $('lgBtn').onclick = async () => {
   const name = $('lgName').value.trim(), pin = $('lgPin').value;
   $('lgErr').textContent = '';
@@ -217,7 +217,7 @@ function changed(){ DIRTY = true; preview(); drawStatus(); }
 function preview(){
   const gid = +TAB, {d} = readForm(gid);
   const ents = D.entries.filter(e => !(e.team_id === ME.team && e.game_id === gid)).concat([{team_id: ME.team, game_id: gid, data: d}]);
-  const c = SCORE.compute(D.teams, ents, D.judges)[ME.team][gid];
+  const c = (SCORE.compute(D.teams, ents, D.judges)[ME.team] || {})[gid];
   $('resPts').textContent = c && c.score != null ? c.score + ' 分' : '—';
   $('resDet').textContent = c ? c.detail + (c.wait ? '（' + c.wait + '）' : '') : '';
 }
