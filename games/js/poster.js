@@ -67,7 +67,6 @@ function crown(c, x, y, w){
   c.restore();
 }
 
-function breakdown(r, main, sep){ return main.map(g => `${g.name} ${r.cells[g.id] && r.cells[g.id].score != null ? r.cells[g.id].score : '—'}`).join(sep); }
 
 function podium(c, rows, main){
   const base = 1010, bw = 320, spots = [{n: 2, cx: 285, h: 240}, {n: 1, cx: 625, h: 320}, {n: 3, cx: 965, h: 200}];
@@ -82,12 +81,8 @@ function podium(c, rows, main){
     c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(x, top, bw, 10);
     c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(x, top + 10, bw, 4);
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    font(c, 900, sp.n === 1 ? 64 : 54); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillText(m.label, sp.cx, top + (sp.n === 1 ? 92 : 80));
-    c.fillStyle = 'rgba(0,0,0,.55)';
-    // 遊戲數多時（例如加上備用遊戲）自動縮小行距和字級，不超出台子
-    const l0 = {1: 150, 2: 130, 3: 118}[sp.n], n = main.length, room = sp.h - l0 - 16;
-    const gap = n > 1 ? Math.min(sp.n === 3 ? 28 : 34, room / (n - 1)) : 0, fs = Math.min(sp.n === 3 ? 20 : 22, gap ? gap - 4 : 22);
-    main.forEach((gm, i) => { const tx = `${gm.name}  ${r.cells[gm.id] && r.cells[gm.id].score != null ? r.cells[gm.id].score : '—'}`; fit(c, tx, 700, fs, bw - 30, 11); c.fillText(tx, sp.cx, top + l0 + i * gap); });
+    // 海報不顯示各遊戲分數，只留「冠軍／亞軍／季軍」字樣置中
+    font(c, 900, sp.n === 1 ? 80 : 66); c.fillStyle = 'rgba(0,0,0,.22)'; c.textBaseline = 'middle'; c.fillText(m.label, sp.cx, top + sp.h / 2 + 4);
     // 分數
     const sy = top - 22;
     c.textBaseline = 'alphabetic'; font(c, 900, sp.n === 1 ? 84 : 68);
@@ -125,8 +120,7 @@ function others(c, rows, main){
     c.beginPath(); c.arc(x + 70, cy, Math.min(34, rh * .32), 0, 7); c.fillStyle = '#1f5fbf'; c.fill();
     c.fillStyle = '#fff'; c.textAlign = 'center'; font(c, 900, Math.min(34, rh * .32)); c.fillText(r.rank, x + 70, cy + 2);
     c.textAlign = 'left'; c.fillStyle = '#0a2c72';
-    fit(c, r.name, 900, Math.min(40, rh * .34), 330, 18); c.fillText(r.name, x + 124, cy - rh * .14);
-    c.fillStyle = '#6b7a90'; fit(c, breakdown(r, main, '　'), 700, Math.min(20, rh * .18), 360, 11); c.fillText(breakdown(r, main, '　'), x + 124, cy + rh * .2);
+    fit(c, r.name, 900, Math.min(44, rh * .38), 360, 18); c.fillText(r.name, x + 124, cy + 2);
     c.textAlign = 'right'; c.fillStyle = '#0a2c72'; font(c, 900, Math.min(54, rh * .44)); c.fillText(r.total, x + w - 66, cy + 2);
     font(c, 700, 22); c.fillStyle = '#6b7a90'; c.fillText('分', x + w - 34, cy + 6);
   });
