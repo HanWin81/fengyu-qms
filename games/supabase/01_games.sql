@@ -116,7 +116,7 @@ begin
       if not _bool_ok(d->'ghost'->i) then raise exception '資料格式錯誤'; end if;
     end loop;
   elsif p_game = 3 then       -- 球球相傳
-    if not _int_ok(d->'balls', 0, 6) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '球數要在 0～6 之間'; end if;
+    if not _int_ok(d->'balls', 0, 999) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '取出的球數要在 0～999 之間'; end if;
     if not _num_ok(d->'sprint', 0, 3600) then raise exception '速跑時間格式不對'; end if;
     if not _num_ok(d->'relayT', 0, 3600) then raise exception '接力時間格式不對'; end if;
   elsif p_game = 4 then       -- 指尖逃脫戰：三輪抓到、逃脫次數

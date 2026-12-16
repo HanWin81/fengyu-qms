@@ -4,6 +4,7 @@
 const JUDGES = 8;                              // 齊心大挑戰評分裁判人數
 const SPRINT = [20, 9, 8, 7, 6, 5, 4, 3];      // 球球相傳 速跑 第 1～8 名
 const RELAY  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 20 人接力 第 1～8 名
+const BALLS  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 智取球來 第 1～8 名（球數多的名次前）
 const G5 = [{name: '數字大集合', done: 6, max: 24}, {name: '文字大集合', done: 6, max: 24}, {name: '仿生大集合', done: 8, max: 32}];
 const num = v => typeof v === 'number' && isFinite(v) ? v : null;
 const bool = v => typeof v === 'boolean' ? v : null;
@@ -29,11 +30,14 @@ function g2(d){
   return {score: any ? throwPts + gs * 10 : null, complete: h.every(x => x != null) && gh.every(x => x != null),
     detail: `投中 ${h.map(x => x == null ? '—' : x).join('/')}（${throwPts}分）・鬼 ${gh.map(x => x == null ? '—' : x ? '✓' : '✗').join('')}（${gs * 10}分）`};
 }
-// 遊戲三 球球相傳：第一關 6 顆 40 分，少一顆扣 5；速跑、接力依 8 隊排名給分（要等 8 隊都填完）
+// 遊戲三 球球相傳：智取球來、速跑、接力都依 8 隊排名給分（要等 8 隊都填完；同成績同名次同分）
 function g3all(teams, E){
   const d = id => (E[id] || {})[3] ? E[id][3].data : null;
   const sp = teams.map(t => ({id: t.id, v: d(t.id) ? num(d(t.id).sprint) : null}));
   const rl = teams.map(t => ({id: t.id, t: d(t.id) ? num(d(t.id).relayT) : null}));
+  const bl = teams.map(t => ({id: t.id, v: d(t.id) ? num(d(t.id).balls) : null}));
+  const blReady = bl.every(x => x.v != null);
+  const blR = blReady ? compRank(bl, (a, b) => a.v > b.v) : {};
   const spReady = sp.every(x => x.v != null);
   const rlReady = rl.every(x => x.t != null);
   const spKey = x => x.v === -1 ? Infinity : x.v;
@@ -42,12 +46,12 @@ function g3all(teams, E){
   const out = {};
   teams.forEach(t => {
     const x = d(t.id); if (!x) return;
-    const balls = num(x.balls), s1 = balls == null ? null : 40 - 5 * (6 - balls);
+    const balls = num(x.balls), s1 = blReady ? BALLS[blR[t.id] - 1] : null;
     const s2 = spReady ? SPRINT[spR[t.id] - 1] : null, s3 = rlReady ? RELAY[rlR[t.id] - 1] : null;
     const any = s1 != null || s2 != null || s3 != null;
-    const waitOthers = (!spReady && num(x.sprint) != null) || (!rlReady && num(x.relayT) != null);
+    const waitOthers = (!blReady && balls != null) || (!spReady && num(x.sprint) != null) || (!rlReady && num(x.relayT) != null);
     out[t.id] = {score: any ? (s1 || 0) + (s2 || 0) + (s3 || 0) : null, complete: s1 != null && s2 != null && s3 != null,
-      detail: `取球 ${balls == null ? '—' : balls + '顆'}（${s1 == null ? '—' : s1}）・速跑 ${fmtT(num(x.sprint))}（${s2 == null ? '—' : '第' + spR[t.id] + '名 ' + s2}）・接力 ${fmtT(num(x.relayT))}（${s3 == null ? '—' : '第' + rlR[t.id] + '名 ' + s3}）`,
+      detail: `取球 ${balls == null ? '—' : balls + '顆'}（${s1 == null ? '—' : '第' + blR[t.id] + '名 ' + s1}）・速跑 ${fmtT(num(x.sprint))}（${s2 == null ? '—' : '第' + spR[t.id] + '名 ' + s2}）・接力 ${fmtT(num(x.relayT))}（${s3 == null ? '—' : '第' + rlR[t.id] + '名 ' + s3}）`,
       wait: waitOthers ? '排名分等 8 隊都填完' : ''};
   });
   return out;
@@ -93,5 +97,5 @@ function compute(teams, entries, judges){
   });
   return out;
 }
-window.SCORE = {compute, JUDGES, G5, SPRINT, RELAY, fmtT};
+window.SCORE = {compute, JUDGES, G5, SPRINT, RELAY, BALLS, fmtT};
 })();
