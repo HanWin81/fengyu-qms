@@ -164,7 +164,7 @@ function draw(){
   $('sLock').textContent = R.nLocked + '/' + R.need;
   const top = R.rows.filter(r => r.rank === 1 && r.any);
   $('sTop').textContent = top.length ? top.map(r => r.name).join('、') : '—';
-  const last = D.entries.concat(D.judges).reduce((a, s) => s.updated_at > a ? s.updated_at : a, '');
+  const last = D.entries.reduce((a, s) => s.updated_at > a ? s.updated_at : a, '');
   $('sTime').textContent = last ? G.time(last) : '—';
   if (PIN) document.querySelectorAll('td.sc').forEach(td => td.onclick = () => openEd(td.dataset.k));
   drawTies();
@@ -227,7 +227,7 @@ function openEd(k){
   const row = R.rows.find(r => r.id === tid), c = row && row.cells[gid];
   ED = {tid, gid, c};
   $('edT').textContent = t.name + '｜' + g.label + ' ' + g.name;
-  $('edInfo').innerHTML = c ? `<b style="font-size:22px">${c.score == null ? '—' : c.score} 分</b>${c.complete ? '' : '（' + G.esc(c.wait || '進行中') + '）'}<br>${G.esc(c.detail)}<br><span class="muted">${c.referee ? G.esc(c.referee) + ' 於 ' + G.time(c.updated_at) + ' 填寫' : '只有照片評分'}${c.locked ? '，已確認鎖定' : ''}</span>` : '尚未填寫';
+  $('edInfo').innerHTML = c ? `<b style="font-size:22px">${c.score == null ? '—' : c.score} 分</b>${c.complete ? '' : '（' + G.esc(c.wait || '進行中') + '）'}<br>${G.esc(c.detail)}<br><span class="muted">${c.referee ? G.esc(c.referee) + ' 於 ' + G.time(c.updated_at) + ' 填寫' : ''}${c.locked ? '，已確認鎖定' : ''}</span>` : '尚未填寫';
   $('edLock').textContent = c && c.locked ? '🔓 解除鎖定' : '🔒 確認鎖定';
   $('edLock').disabled = !(c && c.referee); $('edClr').disabled = !c;
   $('edM').classList.add('on');

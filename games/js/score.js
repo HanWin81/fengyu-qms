@@ -1,11 +1,9 @@
 // 計分規則（依 2027 尾牙上午團康遊戲計畫書 v9）
 // 裁判只上傳各關卡的原始資料，這裡換算成各遊戲分數。儀表板、裁判頁、海報都用這一份。
 (function(){
-const JUDGES = 8;                              // 齊心大挑戰評分裁判人數
 const SPRINT = [20, 9, 8, 7, 6, 5, 4, 3];      // 球球相傳 速跑 第 1～8 名
 const RELAY  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 20 人接力 第 1～8 名
 const BALLS  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 智取球來 第 1～8 名（球數多的名次前）
-const G5 = [{name: '數字大集合', done: 6, max: 24}, {name: '文字大集合', done: 6, max: 24}, {name: '仿生大集合', done: 8, max: 32}];
 const num = v => typeof v === 'number' && isFinite(v) ? v : null;
 const bool = v => typeof v === 'boolean' ? v : null;
 const at = (a, i) => Array.isArray(a) ? a[i] : undefined;
@@ -64,24 +62,9 @@ function g4(d){
   return {score: any ? Math.min(100, rounds.reduce((a, x) => a + (x || 0), 0) + bonus) : null, complete: c.every(x => x != null) && e.every(x => x != null),
     detail: '每輪 ' + rounds.map(x => x == null ? '—' : x).join('/') + (bonus ? '・滿分加 4' : '')};
 }
-// 備用遊戲二 齊心大挑戰：每關 5 分鐘內完成（6/6/8 分）＋ 裁判評分平均（四捨五入）
-function g5(d, js){
-  const done = [0, 1, 2].map(i => bool(at(d && d.done, i)));
-  let any = false, tot = 0, complete = true; const parts = [];
-  G5.forEach((s, i) => {
-    const sc = js.filter(j => j.stage === i + 1).map(j => j.score);
-    const avg = sc.length ? Math.round(sc.reduce((a, x) => a + x, 0) / sc.length) : null;
-    const p = (done[i] ? s.done : 0) + (avg || 0);
-    if (done[i] != null || avg != null) any = true;
-    if (done[i] == null || sc.length < JUDGES) complete = false;
-    tot += p;
-    parts.push(`${s.name.slice(0, 2)} ${done[i] == null ? '—' : done[i] ? '完成' : '未完成'}＋評${avg == null ? '—' : avg}（${sc.length}/${JUDGES}位）`);
-  });
-  return {score: any ? tot : null, complete, detail: parts.join('・'), wait: complete ? '' : '等評分或完成與否'};
-}
 
 // 全部算好：{ [隊伍id]: { [遊戲id]: {score, complete, detail, wait, entry} } }
-function compute(teams, entries, judges){
+function compute(teams, entries){
   const ids = new Set(teams.map(t => t.id));
   const E = {}; entries.filter(e => ids.has(e.team_id)).forEach(e => { (E[e.team_id] = E[e.team_id] || {})[e.game_id] = e; });
   const r3 = g3all(teams, E), out = {};
@@ -91,11 +74,9 @@ function compute(teams, entries, judges){
     if (e[2]) o[2] = g2(e[2].data);
     if (r3[t.id]) o[3] = r3[t.id];
     if (e[4]) o[4] = g4(e[4].data);
-    const js = judges.filter(j => j.team_id === t.id);
-    if (e[5] || js.length) o[5] = g5(e[5] && e[5].data, js);
     Object.keys(o).forEach(g => { o[g].entry = e[g] || null; o[g].wait = o[g].wait || ''; });
   });
   return out;
 }
-window.SCORE = {compute, JUDGES, G5, SPRINT, RELAY, BALLS, fmtT};
+window.SCORE = {compute, SPRINT, RELAY, BALLS, fmtT};
 })();

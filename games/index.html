@@ -42,10 +42,6 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
 .saved.has{color:#1d8a4e;font-weight:700}
 .saved.dirty{color:#b86e00;font-weight:700}
 #sendBtn{width:100%;padding:14px;font-size:18px;margin-top:6px}
-.jrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,54px) 52px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #e6ecf5}
-.jrow input{text-align:center;padding:8px 2px;font-weight:700;font-size:17px}
-.jrow .nm{font-weight:900;font-size:15px}
-.jrow small{display:block;font-size:11px;color:#6b7a90;font-weight:500}
 .jhead{font-size:12px;color:#6b7a90;font-weight:700;text-align:center}
 .jrow button{padding:8px 0;font-size:14px}
 .lockNote{background:#fff3d6;color:#7a4b00;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;margin-bottom:10px}
@@ -100,11 +96,9 @@ const FORMS = {
              {h: '第二關 速跑', f: [{t: 'time', k: 'sprint', lab: '6 顆球送完的時間', max: 3600}]},
              {h: '第二關 20 人接力（10 分鐘）', f: [{t: 'time', k: 'relayT', lab: '6 顆球傳完的時間', max: 3600}]}]},
   4: {rule: '每輪每人抓到手指 1 分、成功逃脫 1 分，一輪全隊最高 32 分；三輪加總，任一輪拿滿 32 分再加 4 分，最高 100 分。',
-      secs: R3.map(i => ({h: `第${CN[i]}輪`, f: [{t: 'int', k: 'c.' + i, lab: '全隊抓到手指的次數', max: 16, unit: '次'}, {t: 'int', k: 'e.' + i, lab: '全隊成功逃脫的次數', max: 16, unit: '次'}]}))},
-  5: {rule: '每關 5 分鐘內完成得分（數字、文字各 6 分，仿生 8 分）＋ 8 位裁判照片評分的平均（四捨五入）。照片評分請到「照片評分」分頁。',
-      secs: SCORE.G5.map((s, i) => ({h: s.name, f: [{t: 'bool', k: 'done.' + i, lab: '5 分鐘內完成', yes: '完成', no: '未完成'}]}))}
+      secs: R3.map(i => ({h: `第${CN[i]}輪`, f: [{t: 'int', k: 'c.' + i, lab: '全隊抓到手指的次數', max: 16, unit: '次'}, {t: 'int', k: 'e.' + i, lab: '全隊成功逃脫的次數', max: 16, unit: '次'}]}))}
 };
-let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = localStorage.getItem('gameTab') || '1', DIRTY = false;
+let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3','4'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
 
 $('lgTeam').innerHTML = TEAMS0.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
 if (!G.ready) $('nocfg').hidden = false;
@@ -149,10 +143,9 @@ async function askLeave(){ return confirm('還有資料沒送出，確定要離�
 
 const entry = (tid, gid) => D.entries.find(e => e.team_id === tid && e.game_id === gid);
 function drawTabs(){
-  const S = SCORE.compute(D.teams, D.entries, D.judges)[ME.team] || {};
+  const S = SCORE.compute(D.teams, D.entries)[ME.team] || {};
   const tabs = D.games.map(g => { const c = S[g.id]; const mark = c ? (c.complete ? '<i>✓</i>' : '<i>…</i>') : '';
     return `<button class="tab${String(g.id) === TAB ? ' on' : ''}${g.backup ? ' bk' : ''}" data-t="${g.id}"><small>${G.esc(g.label)}${mark}</small>${G.esc(g.name)}</button>`; });
-  tabs.push(`<button class="tab${TAB === 'judge' ? ' on' : ''} bk" data-t="judge"><small>齊心大挑戰</small>照片評分</button>`);
   $('tabs').innerHTML = tabs.join('');
   $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = async () => {
     if (b.dataset.t === TAB) return;
@@ -192,7 +185,6 @@ function readForm(gid){
 }
 
 function drawPane(){
-  if (TAB === 'judge') return drawJudge();
   const gid = +TAB, g = D.games.find(x => x.id === gid), F = FORMS[gid], e = entry(ME.team, gid), data = e ? e.data : {};
   const locked = e && e.locked && ME.role !== 'admin';
   $('pane').innerHTML = `<h3 style="margin:0 0 8px">${G.esc(g.label)}　${G.esc(g.name)}</h3>
@@ -215,12 +207,11 @@ function changed(){ DIRTY = true; preview(); drawStatus(); }
 function preview(){
   const gid = +TAB, {d} = readForm(gid);
   const ents = D.entries.filter(e => !(e.team_id === ME.team && e.game_id === gid)).concat([{team_id: ME.team, game_id: gid, data: d}]);
-  const c = (SCORE.compute(D.teams, ents, D.judges)[ME.team] || {})[gid];
+  const c = (SCORE.compute(D.teams, ents)[ME.team] || {})[gid];
   $('resPts').textContent = c && c.score != null ? c.score + ' 分' : '—';
   $('resDet').textContent = c ? c.detail + (c.wait ? '（' + c.wait + '）' : '') : '';
 }
 function drawStatus(){
-  if (TAB === 'judge') return;
   const e = entry(ME.team, +TAB), el = $('saved'); if (!el) return;
   if (DIRTY) { el.className = 'saved dirty'; el.textContent = '● 有修改尚未送出'; return; }
   el.className = 'saved' + (e ? ' has' : '');
@@ -247,38 +238,6 @@ async function send(gid, force){
   } finally { if ($('sendBtn')) $('sendBtn').disabled = false; }
 }
 
-// ── 齊心大挑戰 照片評分：每位裁判替 8 隊打分 ──
-function drawJudge(){
-  const mine = (t, s) => D.judges.find(j => j.team_id === t && j.stage === s && j.judge === ME.name);
-  const cnt = (t, s) => D.judges.filter(j => j.team_id === t && j.stage === s).length;
-  $('pane').innerHTML = `<h3 style="margin:0 0 8px">齊心大挑戰　照片評分</h3>
-    <div class="rule">看 LINE 群組裡各隊的成果照片，依相似度、整齊度打分：數字、文字 1～24 分，仿生 1～32 分。每隊的分數取 ${SCORE.JUDGES} 位裁判的平均（四捨五入）。這裡只會存「${G.esc(ME.name)}」自己的評分。</div>
-    <div class="jrow jhead"><span></span>${SCORE.G5.map(s => `<span>${s.name.slice(0, 2)}<br>1～${s.max}</span>`).join('')}<span></span></div>
-    ${D.teams.map(t => `<div class="jrow" data-t="${t.id}"><span class="nm">${G.esc(t.name)}<small>已評 ${[1, 2, 3].map(s => cnt(t.id, s)).join('/')} 位</small></span>
-      ${[1, 2, 3].map(s => { const m = mine(t.id, s); return `<input type="number" inputmode="numeric" min="1" max="${SCORE.G5[s - 1].max}" value="${m ? m.score : ''}" data-s="${s}" aria-label="${G.esc(t.name)} ${SCORE.G5[s - 1].name}">`; }).join('')}
-      <button>送出</button></div>`).join('')}
-    <div class="saved" id="jSaved"></div>`;
-  const lockedT = t => { const e = entry(t, 5); return e && e.locked && ME.role !== 'admin'; };
-  $('pane').querySelectorAll('.jrow[data-t]').forEach(row => {
-    const tid = +row.dataset.t;
-    if (lockedT(tid)) row.querySelectorAll('input,button').forEach(x => x.disabled = true);
-    row.querySelectorAll('input').forEach(x => x.oninput = () => DIRTY = true);
-    row.querySelector('button').onclick = async () => {
-      const b = row.querySelector('button'); b.disabled = true;
-      try {
-        for (const inp of row.querySelectorAll('input')) {
-          const s = +inp.dataset.s, mx = SCORE.G5[s - 1].max, v = inp.value.trim(), m = mine(tid, s);
-          if (v === '' && !m) continue;
-          if (v !== '' && !(Number.isInteger(+v) && +v >= 1 && +v <= mx)) throw new Error(`${SCORE.G5[s - 1].name} 要在 1～${mx} 之間`);
-          if (m && v !== '' && +v === m.score) continue;
-          await G.rpc('submit_judge', {p_pin: ME.pin, p_name: ME.name, p_team: tid, p_stage: s, p_score: v === '' ? null : +v});
-        }
-        DIRTY = false; G.toast('✓ ' + D.teams.find(t => t.id === tid).name + ' 評分已送出');
-        await refresh(false); drawPane();
-      } catch (e) { G.toast(e.message, true); } finally { b.disabled = false; }
-    };
-  });
-}
 </script>
 </body>
 </html>

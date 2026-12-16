@@ -9,21 +9,20 @@ const err = e => { const m = (e && (e.message || e.error_description)) || String
 async function q(p){ const {data, error} = await p; if (error) throw err(error); return data; }
 
 G.load = async () => {
-  const [teams, games, entries, judges, tb] = await Promise.all([
+  const [teams, games, entries, tb] = await Promise.all([
     q(G.sb.from('teams').select('*').order('id')),
     q(G.sb.from('games').select('*').order('id')),
     q(G.sb.from('entries').select('*')),
-    q(G.sb.from('judge_scores').select('*')),
     q(G.sb.from('tiebreak').select('*'))
   ]);
-  return {teams, games, entries, judges, tb};
+  return {teams, games, entries, tb};
 };
 G.rpc = (fn, args) => q(G.sb.rpc(fn, args));
 G.checkPin = pin => G.rpc('check_pin', {p_pin: pin});
 
 // 排名：有資料的遊戲（含備用遊戲）分數全部加總，高分在前。同分且管理員未決定先後 → 並列並標記 tie。
 G.rank = d => {
-  const S = SCORE.compute(d.teams, d.entries, d.judges);
+  const S = SCORE.compute(d.teams, d.entries);
   // 只顯示有人填過資料的遊戲；一筆都沒有時，先顯示三個正式遊戲
   const used = new Set(); Object.values(S).forEach(o => Object.keys(o).forEach(g => used.add(+g)));
   const main = used.size ? d.games.filter(g => used.has(g.id)) : d.games.filter(g => !g.backup);
