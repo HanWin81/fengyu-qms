@@ -253,8 +253,8 @@ function drawCircle(){
     <div class="sec"><h4>選擇第幾輪</h4><div class="fld"><span class="lb">輪別</span><span><select id="cSel" style="font-size:17px;padding:8px;border-radius:8px">
       <option value="">請選擇</option>${Array.from({length: N}, (_, i) => i + 1).map(c => `<option value="${c}"${c === C ? ' selected' : ''}>第${LUN[c - 1]}輪${circleDone(c) ? '（已送出）' : ''}</option>`).join('')}</select></span></div>
       <div style="font-size:13px;margin-top:6px;color:#5b6b80">已送出：${done.length ? done.map(c => '第' + LUN[c - 1] + '輪').join('、') : '還沒有'}（${done.length}/${N} 輪）${done.length === N ? '，已可排名' : ''}</div></div>
-    ${C ? `<div class="sec"><h4>第${LUN[C - 1]}輪　各隊成功人數</h4>
-      ${D.teams.map(t => { const v = nOf(t.id, C); return `<div class="fld"><span class="lb">${G.esc(t.name)}${lockedT(t.id) ? ' 🔒' : ''}</span><span><input id="c_${t.id}" data-t="${t.id}" type="number" inputmode="numeric" min="0" max="8" value="${v == null ? '' : v}"${lockedT(t.id) ? ' disabled' : ''}> 人</span></div>`; }).join('')}</div>
+    ${C ? `<div class="sec"><h4>第${LUN[C - 1]}輪　各隊成功人數</h4><div style="font-size:13px;color:#5b6b80;margin:-4px 0 6px">沒有填的隊伍，送出時算 0 人。</div>
+      ${D.teams.map(t => { const v = nOf(t.id, C); return `<div class="fld"><span class="lb">${G.esc(t.name)}${lockedT(t.id) ? ' 🔒' : ''}</span><span><input id="c_${t.id}" data-t="${t.id}" type="number" inputmode="numeric" min="0" max="8" placeholder="0" value="${v == null ? '' : v}"${lockedT(t.id) ? ' disabled' : ''}> 人</span></div>`; }).join('')}</div>
     <div class="saved${circleDone(C) ? ' has' : ''}" id="saved">${circleDone(C) ? '✓ 第' + LUN[C - 1] + '輪已送出，可以修改後重新送出' : '第' + LUN[C - 1] + '輪尚未送出'}</div>
     <button id="sendBtn">送出第${LUN[C - 1]}輪 8 隊人數</button>` : '<div class="saved">請先選擇第幾輪。</div>'}`;
   $('cSel').onchange = async () => {
@@ -268,7 +268,7 @@ function drawCircle(){
     $('pane').querySelectorAll('input[data-t]').forEach(x => {
       if (x.disabled) return;
       const t = D.teams.find(y => y.id === +x.dataset.t), v = x.value.trim();
-      if (v === '') { err = err || `${t.name} 還沒填人數`; return; }
+      if (v === '') { counts[t.id] = 0; return; }   // 沒填 = 0 人
       if (!/^[0-8]$/.test(v)) { err = err || `${t.name} 的人數要在 0～8 之間`; return; }
       counts[t.id] = +v;
     });
