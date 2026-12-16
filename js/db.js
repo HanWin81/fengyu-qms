@@ -107,7 +107,7 @@
           name: (p.storage_path || "").split("/").pop(), site: SN[p.project_id],
           building: d.building != null ? d.building : (i.building || ""), floor: d.floor != null ? d.floor : (i.floor || ""),
           trade: d.user_trade_text || "", cat: d.user_category_text || "", kind: d.manual_kind || "n",
-          loc: d.location || "", desc: d.user_description || "", date: i.inspection_date || "", review: RV[p.id] || {} };
+          loc: d.location || "", desc: d.user_description || "", date: i.inspection_date || "", defect: DFP[p.id] || "", review: RV[p.id] || {} };
       });
       var plans = fps.filter(function (p) { return SN[p.project_id]; }).map(function (p) {
         return { id: p.id, site: SN[p.project_id], kind: p.kind, floors: p.floors, label: p.label, path: p.storage_path,
