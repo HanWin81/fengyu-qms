@@ -323,7 +323,7 @@ s.ins={site:s,def:def,cnt:cnt};INS.push(s.ins);T=cnt.reduce(function(a,b){return
 var p=0.7+((si*7)%25)/100}else{T=s.projs.reduce(function(a,pj){return a+pj.cat.reduce(function(x,y){return x+y},0)},0);var p=0.3+((si*11)%40)/100}
 var done=Math.round(T*p);s.p=p;s.imp=[done,T-done]});
 function scopeIns(){return dashSites().filter(function(s){return s.ins}).map(function(s){return s.ins})}
-function fillIns(){var n=scopeIns().length;fill(insSel,"",[n?"完工檢驗":"尚無完工檢驗"])}
+function fillIns(){var n=scopeIns().length;fill(insSel,"",[n||stSel.value==="完工"?"完工檢驗":"尚無完工檢驗"])}
 function scopeName(){return siteSel.value||curDept()||"全部工程處"}
 function note(t){return '<p style="font-size:12px;color:var(--mute);margin:8px 0 0">'+t+'</p>'}
 function bars(list,unit){var mx=Math.max.apply(null,list.map(function(x){return x.v}).concat([1]));return list.map(function(x){return '<div class="row crow"><span>'+x.n+(x.tag?' <span class="tag">'+x.tag+'</span>':'')+'</span><div class="track"><i style="width:'+Math.round(x.v/mx*100)+'%"></i></div><span>'+x.v+' '+unit+'</span></div>'}).join('')}
