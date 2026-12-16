@@ -4,6 +4,8 @@
 const SPRINT = [20, 9, 8, 7, 6, 5, 4, 3];      // 球球相傳 速跑 第 1～8 名
 const RELAY  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 20 人接力 第 1～8 名
 const BALLS  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 智取球來 第 1～8 名（球數多的名次前）
+const FINGER = [100, 95, 90, 85, 80, 75, 70, 65]; // 指尖逃脫戰 第 1～8 名（人數多的名次前）
+const CIRCLES = 8;                             // 指尖逃脫戰 圈數（每圈一位裁判）
 const num = v => typeof v === 'number' && isFinite(v) ? v : null;
 const bool = v => typeof v === 'boolean' ? v : null;
 const at = (a, i) => Array.isArray(a) ? a[i] : undefined;
@@ -54,29 +56,38 @@ function g3all(teams, E){
   });
   return out;
 }
-// 備用遊戲一 指尖逃脫戰：每輪 抓到＋逃脫（最高 32），三輪加總；任一輪 32 分再加 4，最高 100
-function g4(d){
-  const c = [0, 1, 2].map(i => num(at(d.c, i))), e = [0, 1, 2].map(i => num(at(d.e, i)));
-  const rounds = [0, 1, 2].map(i => c[i] == null && e[i] == null ? null : (c[i] || 0) + (e[i] || 0));
-  const any = rounds.some(x => x != null), bonus = rounds.some(x => x === 32) ? 4 : 0;
-  return {score: any ? Math.min(100, rounds.reduce((a, x) => a + (x || 0), 0) + bonus) : null, complete: c.every(x => x != null) && e.every(x => x != null),
-    detail: '每輪 ' + rounds.map(x => x == null ? '—' : x).join('/') + (bonus ? '・滿分加 4' : '')};
+// 備用遊戲一 指尖逃脫戰（抓得住，也要逃得掉）：8 圈裁判各自輸入每隊「抓到也成功逃脫」的人數（三輪合計），
+// 8 圈加總後依人數排名 100/95/…/65；要等 8 圈都輸入完才排名；人數一樣同名次同分
+function g4all(teams, E){
+  const n = id => { const d = (E[id] || {})[4]; const a = d && d.data && Array.isArray(d.data.n) ? d.data.n : null; return a ? a.map(num) : null; };
+  const rows = teams.map(t => { const a = n(t.id); return {id: t.id, a, got: a ? a.filter(x => x != null).length : 0, v: a ? a.reduce((s, x) => s + (x || 0), 0) : 0}; });
+  const ready = rows.every(r => r.got === CIRCLES);
+  const R = ready ? compRank(rows, (a, b) => a.v > b.v) : {};
+  const out = {};
+  rows.forEach(r => {
+    if (!r.a) return;
+    const pts = ready ? FINGER[R[r.id] - 1] : null;
+    out[r.id] = {score: pts, complete: ready,
+      detail: `逃脫成功 ${r.v} 人（已收 ${r.got}/${CIRCLES} 圈）` + (ready ? `・第${R[r.id]}名 ${pts}` : ''),
+      wait: ready ? '' : '排名分等 8 圈裁判都輸入完'};
+  });
+  return out;
 }
 
 // 全部算好：{ [隊伍id]: { [遊戲id]: {score, complete, detail, wait, entry} } }
 function compute(teams, entries){
   const ids = new Set(teams.map(t => t.id));
   const E = {}; entries.filter(e => ids.has(e.team_id)).forEach(e => { (E[e.team_id] = E[e.team_id] || {})[e.game_id] = e; });
-  const r3 = g3all(teams, E), out = {};
+  const r3 = g3all(teams, E), r4 = g4all(teams, E), out = {};
   teams.forEach(t => {
     const o = out[t.id] = {}, e = E[t.id] || {};
     if (e[1]) o[1] = g1(e[1].data);
     if (e[2]) o[2] = g2(e[2].data);
     if (r3[t.id]) o[3] = r3[t.id];
-    if (e[4]) o[4] = g4(e[4].data);
+    if (r4[t.id]) o[4] = r4[t.id];
     Object.keys(o).forEach(g => { o[g].entry = e[g] || null; o[g].wait = o[g].wait || ''; });
   });
   return out;
 }
-window.SCORE = {compute, SPRINT, RELAY, BALLS, fmtT};
+window.SCORE = {compute, SPRINT, RELAY, BALLS, FINGER, CIRCLES, fmtT};
 })();

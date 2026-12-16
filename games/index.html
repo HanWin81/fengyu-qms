@@ -95,8 +95,7 @@ const FORMS = {
       secs: [{h: '第一關 智取球來（10 分鐘）', f: [{t: 'int', k: 'balls', lab: '取出的球數', max: 999, unit: '顆'}]},
              {h: '第二關 速跑', f: [{t: 'time', k: 'sprint', lab: '6 顆球送完的時間', max: 3600}]},
              {h: '第二關 20 人接力（10 分鐘）', f: [{t: 'time', k: 'relayT', lab: '6 顆球傳完的時間', max: 3600}]}]},
-  4: {rule: '每輪每人抓到手指 1 分、成功逃脫 1 分，一輪全隊最高 32 分；三輪加總，任一輪拿滿 32 分再加 4 分，最高 100 分。',
-      secs: R3.map(i => ({h: `第${CN[i]}輪`, f: [{t: 'int', k: 'c.' + i, lab: '全隊抓到手指的次數', max: 16, unit: '次'}, {t: 'int', k: 'e.' + i, lab: '全隊成功逃脫的次數', max: 16, unit: '次'}]}))}
+  4: {rule: '抓得住，也要逃得掉：每隊各派 8 位，8 位不同隊的隊員圍成一圈，共 8 圈，每圈一位裁判。每輪左手抓住左邊隊友的食指、同時右手成功逃脫，才算 1 人；共進行三輪。<br>請選擇你負責的圈，輸入這一圈<b>每一隊三輪合計的成功人數（0～3）</b>。8 圈都輸入完後，依 8 圈加總人數排名：第 1 名 100 分、第 2 名 95 分……第 8 名 65 分；人數一樣同名次同分。', secs: []}
 };
 let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3','4'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
 
@@ -185,6 +184,7 @@ function readForm(gid){
 }
 
 function drawPane(){
+  if (+TAB === 4) return drawCircle();
   const gid = +TAB, g = D.games.find(x => x.id === gid), F = FORMS[gid], e = entry(ME.team, gid), data = e ? e.data : {};
   const locked = e && e.locked && ME.role !== 'admin';
   $('pane').innerHTML = `<h3 style="margin:0 0 8px">${G.esc(g.label)}　${G.esc(g.name)}</h3>
@@ -212,6 +212,7 @@ function preview(){
   $('resDet').textContent = c ? c.detail + (c.wait ? '（' + c.wait + '）' : '') : '';
 }
 function drawStatus(){
+  if (+TAB === 4) { const el = $('saved'); if (el && DIRTY) { el.className = 'saved dirty'; el.textContent = '● 有修改尚未送出'; } return; }
   const e = entry(ME.team, +TAB), el = $('saved'); if (!el) return;
   if (DIRTY) { el.className = 'saved dirty'; el.textContent = '● 有修改尚未送出'; return; }
   el.className = 'saved' + (e ? ' has' : '');
@@ -238,6 +239,50 @@ async function send(gid, force){
   } finally { if ($('sendBtn')) $('sendBtn').disabled = false; }
 }
 
+
+// ── 指尖逃脫戰：一圈的裁判一次輸入 8 隊的成功人數 ──
+const nOf = (tid, c) => { const e = entry(tid, 4), a = e && e.data && Array.isArray(e.data.n) ? e.data.n : null; return a && a[c - 1] != null ? a[c - 1] : null; };
+const circleDone = c => D.teams.every(t => nOf(t.id, c) != null);
+function drawCircle(){
+  const g = D.games.find(x => x.id === 4), C = +(localStorage.getItem('gameCircle') || 0), N = SCORE.CIRCLES;
+  const done = Array.from({length: N}, (_, i) => i + 1).filter(circleDone);
+  const lockedT = tid => { const e = entry(tid, 4); return e && e.locked && ME.role !== 'admin'; };
+  $('pane').innerHTML = `<h3 style="margin:0 0 8px">${G.esc(g.label)}　${G.esc(g.name)}</h3>
+    <div class="rule">${FORMS[4].rule}</div>
+    <div class="sec"><h4>你負責第幾圈</h4><div class="fld"><span class="lb">圈別</span><span><select id="cSel" style="font-size:17px;padding:8px;border-radius:8px">
+      <option value="">請選擇</option>${Array.from({length: N}, (_, i) => i + 1).map(c => `<option value="${c}"${c === C ? ' selected' : ''}>第 ${c} 圈${circleDone(c) ? '（已輸入）' : ''}</option>`).join('')}</select></span></div>
+      <div style="font-size:13px;margin-top:6px;color:#5b6b80">已輸入完成：${done.length ? done.map(c => '第' + c + '圈').join('、') : '還沒有'}（${done.length}/${N} 圈）${done.length === N ? '，已可排名' : ''}</div></div>
+    ${C ? `<div class="sec"><h4>第 ${C} 圈　各隊成功人數（三輪合計）</h4>
+      ${D.teams.map(t => { const v = nOf(t.id, C); return `<div class="fld"><span class="lb">${G.esc(t.name)}${lockedT(t.id) ? ' 🔒' : ''}</span><span><input id="c_${t.id}" data-t="${t.id}" type="number" inputmode="numeric" min="0" max="3" value="${v == null ? '' : v}"${lockedT(t.id) ? ' disabled' : ''}> 人</span></div>`; }).join('')}</div>
+    <div class="saved${circleDone(C) ? ' has' : ''}" id="saved">${circleDone(C) ? '✓ 第 ' + C + ' 圈已輸入，可以修改後重新送出' : '第 ' + C + ' 圈尚未送出'}</div>
+    <button id="sendBtn">送出第 ${C} 圈 8 隊人數</button>` : '<div class="saved">請先選擇你負責的圈。</div>'}`;
+  $('cSel').onchange = async () => {
+    if (DIRTY && !(await askLeave())) { $('cSel').value = C || ''; return; }
+    localStorage.setItem('gameCircle', $('cSel').value); DIRTY = false; drawCircle();
+  };
+  if (!C) return;
+  $('pane').querySelectorAll('input[data-t]').forEach(x => x.oninput = () => { DIRTY = true; drawStatus(); });
+  $('sendBtn').onclick = async () => {
+    const counts = {}; let err = '';
+    $('pane').querySelectorAll('input[data-t]').forEach(x => {
+      if (x.disabled) return;
+      const t = D.teams.find(y => y.id === +x.dataset.t), v = x.value.trim();
+      if (v === '') { err = err || `${t.name} 還沒填人數`; return; }
+      if (!/^[0-3]$/.test(v)) { err = err || `${t.name} 的人數要在 0～3 之間`; return; }
+      counts[t.id] = +v;
+    });
+    if (err) return G.toast(err, true);
+    const btn = $('sendBtn'); btn.disabled = true;
+    try {
+      await G.rpc('submit_circle', {p_pin: ME.pin, p_name: ME.name, p_circle: C, p_counts: counts});
+      DIRTY = false; G.toast('✓ 第 ' + C + ' 圈已送出');
+      await refresh(false); drawPane();
+    } catch (e) {
+      if (/密碼錯誤/.test(e.message)) { G.toast('裁判密碼已變更，請重新登入', true); $('outBtn').click(); }
+      else G.toast(e.message, true);
+    } finally { if ($('sendBtn')) $('sendBtn').disabled = false; }
+  };
+}
 </script>
 </body>
 </html>
