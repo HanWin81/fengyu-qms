@@ -9,14 +9,16 @@ const err = e => { const m = (e && (e.message || e.error_description)) || String
 async function q(p){ const {data, error} = await p; if (error) throw err(error); return data; }
 
 G.load = async () => {
-  const [teams, games, entries, tb] = await Promise.all([
+  const [teams, games, entries, tb, claims] = await Promise.all([
     q(G.sb.from('teams').select('*').order('id')),
     q(G.sb.from('games').select('*').order('id')),
     q(G.sb.from('entries').select('*')),
-    q(G.sb.from('tiebreak').select('*'))
+    q(G.sb.from('tiebreak').select('*')),
+    q(G.sb.from('team_referee').select('*'))
   ]);
-  return {teams, games, entries, tb};
+  return {teams, games, entries, tb, claims};
 };
+G.claims = async () => q(G.sb.from('team_referee').select('*'));
 G.rpc = (fn, args) => q(G.sb.rpc(fn, args));
 G.checkPin = pin => G.rpc('check_pin', {p_pin: pin});
 

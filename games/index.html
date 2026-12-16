@@ -55,7 +55,7 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
   <section id="login" hidden>
     <div class="card">
       <h2 style="margin:0 0 4px">裁判登入</h2>
-      <div class="muted">輸入姓名、裁判密碼，並選擇你負責的隊伍。</div>
+      <div class="muted">輸入姓名、裁判密碼，並選擇你負責的隊伍。一隊只能一位裁判，已有裁判負責的隊伍不會出現在選單。</div>
       <label for="lgName">裁判姓名</label><input id="lgName" maxlength="20" autocomplete="name" placeholder="例如：王小明">
       <label for="lgPin">裁判密碼</label><input id="lgPin" type="password" autocomplete="off">
       <label for="lgTeam">負責隊伍</label><select id="lgTeam"></select>
@@ -65,7 +65,7 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
   </section>
 
   <section id="app" hidden>
-    <div class="teamBar"><span class="muted">負責隊伍</span><select id="teamSel" aria-label="負責隊伍"></select><button class="ghost" id="outBtn" style="padding:6px 12px;font-size:14px">登出</button></div>
+    <div class="teamBar"><span class="muted">負責隊伍</span><select id="teamSel" aria-label="負責隊伍"></select><button class="ghost" id="relBtn" hidden style="padding:6px 10px;font-size:13px">解除此隊裁判</button><button class="ghost" id="outBtn" style="padding:6px 12px;font-size:14px">登出</button></div>
     <div class="tabs" id="tabs"></div>
     <div class="card" id="pane"></div>
   </section>
@@ -99,11 +99,20 @@ const FORMS = {
 };
 let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3','4'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
 
-$('lgTeam').innerHTML = TEAMS0.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
+let CL = [];   // 各隊目前的負責裁判
+function fillLgTeam(){
+  const nm = $('lgName').value.trim(), cur = +$('lgTeam').value || 0, taken = new Map(CL.map(c => [c.team_id, c.referee]));
+  const L = TEAMS0.map((n, i) => ({id: i + 1, n})).filter(t => !taken.has(t.id) || taken.get(t.id) === nm);
+  $('lgTeam').innerHTML = L.length ? L.map(t => `<option value="${t.id}"${t.id === cur ? ' selected' : ''}>${G.esc(t.n)}${taken.get(t.id) === nm ? '（你負責中）' : ''}</option>`).join('')
+    : '<option value="">目前每一隊都有裁判負責了</option>';
+}
+async function loadClaims(){ try { CL = await G.claims(); } catch (e) {} fillLgTeam(); }
+$('lgName').oninput = fillLgTeam;
+$('lgTeam').onfocus = loadClaims;
 if (!G.ready) $('nocfg').hidden = false;
 else if (ME && ME.team) start(); else showLogin();
 
-function showLogin(){ $('app').hidden = true; $('login').hidden = false; $('who').textContent = ''; if (ME && ME.name) $('lgName').value = ME.name; }
+function showLogin(){ $('app').hidden = true; $('login').hidden = false; $('who').textContent = ''; if (ME && ME.name) $('lgName').value = ME.name; loadClaims(); }
 $('lgBtn').onclick = async () => {
   const name = $('lgName').value.trim(), pin = $('lgPin').value;
   $('lgErr').textContent = '';
@@ -113,15 +122,21 @@ $('lgBtn').onclick = async () => {
   try {
     const role = await G.checkPin(pin);
     if (!role) { $('lgErr').textContent = '密碼不正確'; return; }
-    ME = {name, pin, role, team: +$('lgTeam').value}; save(); start();
-  } catch (e) { $('lgErr').textContent = e.message; }
+    const team = +$('lgTeam').value || (role === 'admin' ? 1 : 0); if (!team) { $('lgErr').textContent = '目前每一隊都有裁判負責了，請找管理員解除'; return; }
+    await G.rpc('claim_team', {p_pin: pin, p_name: name, p_team: team});
+    ME = {name, pin, role, team}; save(); start();
+  } catch (e) { $('lgErr').textContent = e.message; loadClaims(); }
   finally { $('lgBtn').disabled = false; }
 };
 $('lgPin').onkeydown = e => { if (e.key === 'Enter') $('lgBtn').click(); };
-$('outBtn').onclick = () => { if (ME) $('lgName').value = ME.name; localStorage.removeItem('gameRef'); ME = null; $('lgPin').value = ''; clearInterval(TIMER); showLogin(); };
+$('outBtn').onclick = () => { if (ME) { $('lgName').value = ME.name; if (ME.role !== 'admin') G.rpc('release_team', {p_pin: ME.pin, p_name: ME.name, p_team: ME.team}).catch(() => {}); } localStorage.removeItem('gameRef'); ME = null; $('lgPin').value = ''; clearInterval(TIMER); showLogin(); };
 function save(){ localStorage.setItem('gameRef', JSON.stringify(ME)); }
 
 async function start(){
+  if (ME.role !== 'admin') {   // 確認這隊仍由自己負責（可能已被管理員解除，或被別人先登入）
+    try { await G.rpc('claim_team', {p_pin: ME.pin, p_name: ME.name, p_team: ME.team}); }
+    catch (e) { const m = e.message; ME.team = null; save(); showLogin(); $('lgErr').textContent = m; return; }
+  }
   $('login').hidden = true; $('app').hidden = false;
   $('who').textContent = '裁判：' + ME.name + (ME.role === 'admin' ? '（管理員）' : '');
   await refresh(true);
@@ -130,13 +145,21 @@ async function start(){
 async function refresh(first){
   if (!ME) return;
   try { D = await G.load(); } catch (e) { if (first) G.toast(e.message, true); return; }
-  $('teamSel').innerHTML = D.teams.map(t => `<option value="${t.id}"${t.id === ME.team ? ' selected' : ''}>${G.esc(t.name)}</option>`).join('');
+  const who = new Map((D.claims || []).map(c => [c.team_id, c.referee])), adm = ME.role === 'admin';
+  $('teamSel').innerHTML = D.teams.filter(t => adm || t.id === ME.team).map(t => `<option value="${t.id}"${t.id === ME.team ? ' selected' : ''}>${G.esc(t.name)}${adm ? (who.has(t.id) ? '（裁判：' + G.esc(who.get(t.id)) + '）' : '（無裁判）') : ''}</option>`).join('');
+  $('teamSel').disabled = !adm;
+  relShow();
   drawTabs();
   if (first || !DIRTY) drawPane(); else drawStatus();
 }
 $('teamSel').onchange = async () => {
   if (DIRTY && !(await askLeave())) { $('teamSel').value = ME.team; return; }
-  ME.team = +$('teamSel').value; save(); DIRTY = false; drawTabs(); drawPane();
+  ME.team = +$('teamSel').value; save(); DIRTY = false; relShow(); drawTabs(); drawPane();
+};
+function relShow(){ $('relBtn').hidden = !(ME && ME.role === 'admin' && D && (D.claims || []).some(c => c.team_id === ME.team)); }
+$('relBtn').onclick = async () => {
+  try { await G.rpc('release_team', {p_pin: ME.pin, p_name: ME.name, p_team: ME.team}); G.toast('已解除這一隊的裁判，其他裁判可以重新選擇這一隊'); await refresh(false); }
+  catch (e) { G.toast(e.message, true); }
 };
 async function askLeave(){ return confirm('還有資料沒送出，確定要離開嗎？'); }
 

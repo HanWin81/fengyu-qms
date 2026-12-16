@@ -28,6 +28,11 @@ create table if not exists public.entries(
   updated_at timestamptz not null default now(),
   primary key(team_id, game_id)
 );
+create table if not exists public.team_referee(  -- 每隊的負責裁判：一隊只能一位裁判，一位裁判只能負責一隊
+  team_id    int primary key references public.teams(id),
+  referee    text not null unique,
+  claimed_at timestamptz not null default now()
+);
 create table if not exists public.tiebreak(   -- 同分時管理員決定的先後
   team_id int primary key references public.teams(id),
   ord     int not null
@@ -59,11 +64,13 @@ alter table public.teams        enable row level security;
 alter table public.games        enable row level security;
 alter table public.entries      enable row level security;
 alter table public.tiebreak     enable row level security;
+alter table public.team_referee enable row level security;
 alter table public.app_secret   enable row level security;
 drop policy if exists r on public.teams;        create policy r on public.teams        for select using (true);
 drop policy if exists r on public.games;        create policy r on public.games        for select using (true);
 drop policy if exists r on public.entries;      create policy r on public.entries      for select using (true);
 drop policy if exists r on public.tiebreak;     create policy r on public.tiebreak     for select using (true);
+drop policy if exists r on public.team_referee; create policy r on public.team_referee for select using (true);
 revoke all on public.app_secret from anon, authenticated;
 
 -- ── 函式 ────────────────────────────────────────────
@@ -125,6 +132,8 @@ begin
   if r is null then raise exception '密碼錯誤'; end if;
   if coalesce(trim(p_name),'')='' then raise exception '請填寫裁判姓名'; end if;
   if not exists(select 1 from teams where id=p_team) then raise exception '找不到隊伍'; end if;
+  if r <> 'admin' and not exists(select 1 from team_referee where team_id=p_team and referee=trim(p_name)) then
+    raise exception '你目前不是這一隊的負責裁判，請登出後重新登入'; end if;
   perform check_entry(p_game, p_data);
   select * into s from entries where team_id=p_team and game_id=p_game for update;
   if found then
@@ -169,6 +178,36 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- 裁判登入時認領負責的隊伍：這隊已由別人負責就不行；同一位裁判改選別隊時，原本的隊伍自動釋放。管理員不佔隊伍。
+create or replace function public.claim_team(p_pin text, p_name text, p_team int)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare r text := check_pin(p_pin); n text := trim(coalesce(p_name,'')); cur text;
+begin
+  if r is null then raise exception '密碼錯誤'; end if;
+  if n = '' then raise exception '請填寫裁判姓名'; end if;
+  if not exists(select 1 from teams where id=p_team) then raise exception '找不到隊伍'; end if;
+  if r = 'admin' then return jsonb_build_object('ok', true, 'role', r); end if;
+  select referee into cur from team_referee where team_id=p_team for update;
+  if cur is not null and cur <> n then
+    raise exception '「%」已由 % 負責，請選擇其他隊伍', (select name from teams where id=p_team), cur; end if;
+  delete from team_referee where referee=n and team_id<>p_team;
+  insert into team_referee(team_id, referee) values(p_team, n) on conflict (team_id) do nothing;
+  select referee into cur from team_referee where team_id=p_team;
+  if cur is distinct from n then   -- 同時有兩位裁判搶同一隊，只有先到的成功
+    raise exception '「%」已由 % 負責，請選擇其他隊伍', (select name from teams where id=p_team), cur; end if;
+  return jsonb_build_object('ok', true, 'role', r);
+end $$;
+
+-- 釋放隊伍：裁判登出時釋放自己的隊伍；管理員可以解除任何一隊的裁判
+create or replace function public.release_team(p_pin text, p_name text, p_team int)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare r text := check_pin(p_pin);
+begin
+  if r is null then raise exception '密碼錯誤'; end if;
+  if r = 'admin' then delete from team_referee where team_id=p_team;
+  else delete from team_referee where team_id=p_team and referee=trim(coalesce(p_name,'')); end if;
+end $$;
+
 create or replace function public.admin_lock(p_pin text, p_team int, p_game int, p_locked boolean)
 returns int language plpgsql security definer set search_path = public, extensions as $$
 declare n int;
@@ -204,12 +243,14 @@ begin
   if check_pin(p_pin) is distinct from 'admin' then raise exception '需要管理員密碼'; end if;
   delete from tiebreak where true;
   delete from entries where true;
+  delete from team_referee where true;
 end $$;
 
 drop function if exists public.submit_score(text,text,int,int,int,boolean);
 revoke execute on function public.check_pin(text) from public;
 grant  execute on function public.check_pin(text),
   public.submit_entry(text,text,int,int,jsonb,boolean), public.submit_circle(text,text,int,jsonb),
+  public.claim_team(text,text,int), public.release_team(text,text,int),
   public.admin_lock(text,int,int,boolean), public.admin_clear(text,int,int),
   public.admin_tiebreak(text,int[]), public.admin_reset(text) to anon, authenticated;
 
