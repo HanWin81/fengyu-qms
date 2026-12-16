@@ -203,8 +203,6 @@ label{font-size:13px;color:var(--mute);display:block}label select,label input,la
 <label>在建中／完工<select id="nsState"><option value="">請選擇</option><option value="在建">在建中</option><option value="完工">完工</option></select></label>
 <label>檢查日期<input type="date" id="upDate"></label>
 <label>棟別（選填）<input id="upBldg" placeholder="例如 A 棟；共同性缺失只在同一棟內統計"></label>
-<label>樓層（選填）<input id="upFloor" placeholder="例如 5F、B1、RF、R1F"></label>
-<label>區域（選填）<input placeholder="例如 客廳"></label>
 <div class="newsite" id="newSite" hidden><p>「<b id="nsName"></b>」是新的工地。請選擇所屬工程處與工程類型（在建中／完工請在上方選），上傳照片或保存平面圖標記後，會自動新增到該工程處的工地名稱。</p><div class="form" style="margin:0"><label>所屬工程處<select id="nsDept"><option value="">請選擇工程處</option><option>北區工程處</option><option>宜蘭工程處</option><option>中區工程處</option><option>臺南工程處</option><option>高屏工程處</option></select></label><label>工程類型<select id="nsType"><option value="">請選擇</option><option value="公共">公共工程</option><option value="民間">民間工程</option></select></label></div></div></div>
 <p style="font-size:12px;color:var(--mute);margin:0">以上資料套用到下方所有缺失。</p></div>
 <div class="card"><h3>平面圖缺失標記 <span class="tag" id="mkTag"></span></h3>
@@ -221,6 +219,7 @@ label{font-size:13px;color:var(--mute);display:block}label select,label input,la
 <p style="font-size:12px;color:var(--mute);margin:10px 0 0">「標記缺失位置」可以點很多處，各樓層都可以標，換樓層也會保留；先選「一般缺失（藍）」或「共同性缺失（紅）」再點（只決定這個標記點的顏色，跟下方「缺失性質」各自記錄），點已標記的點可取消。畫筆、文字和圖形筆記存在這個工地該樓層的平面圖上。標記和筆記要按「保存標記並同步到儀表板」才會同步到儀表板，跟上傳照片分開（原型示意，重新整理後消失）。按「下載平面圖缺失標記（PDF）」可以把有標記或筆記的樓層，一層一層單獨下載，或全部樓層合成一個 PDF 下載。用「選取／移動」點選筆記（在任何工具下連按兩下筆記或圖形，也會直接切到選取／移動），可拖曳移動、拖右下角方塊調整大小、改顏色粗細或刪除（也可按 Delete 鍵）。可用「＋／－」或 Ctrl＋滑鼠滾輪放大縮小；按 Ctrl＋Z（Mac 為 ⌘＋Z）可復原上一步。</p></div>
 <div class="card"><h3>缺失照片上傳 <span class="tag" id="cnt">0 張照片</span></h3>
 <div class="form">
+<label>樓層（選填）<input id="upFloor" placeholder="例如 5F、B1、RF、R1F"></label>
 <label>缺失位置（選填）<input placeholder="例如 東側牆面"></label>
 <label>工種（選填）<span class="cb"><input id="upTrade" autocomplete="off" placeholder="可選或自填"><button type="button" class="cbb" tabindex="-1" aria-label="顯示工種選單">▾</button><ul class="cbm" role="listbox" hidden></ul></span></label>
 <label>缺失類別（選填）<span class="cb"><input id="upCat" autocomplete="off" placeholder="先選工種可縮小選項；可選或自填"><button type="button" class="cbb" tabindex="-1" aria-label="顯示缺失類別選單">▾</button><ul class="cbm" role="listbox" hidden></ul></span></label>
@@ -536,7 +535,7 @@ var o=selObj();mkText.hidden=!(tool==="text"||(o&&o.t==="x"));if(o&&o.t==="x"&&d
 document.getElementById("mkDel").disabled=!o}
 function mkDraw(){var f=parseFl(upFloor.value),pl=f===null?null:getPlan(upSite.value,f);curPl=pl;mkZoom.hidden=!pl;mkTools.hidden=!pl;
 document.getElementById("mkTag").textContent=pl?upSite.value+"｜"+flb(f):"";
-mkHint.textContent=f===null?"在上方「樓層」填寫缺失所在樓層（例如 5F、B1、RF），就會帶出該樓層平面圖。":!pl?flb(f)+" 還沒有平面圖，請先在上方「平面圖（各樓層）」或「平面圖（標準層）」上傳。":tool==="pin"?(function(){var n=curPins(false).length,t=pinSum(upSite.value);return (n?flb(f)+" 已標記 "+n+" 處。":"點 "+flb(f)+" 平面圖上的位置標記缺失，")+"目前點下去是「"+(ptype==="c"?"共同性缺失（紅）":"一般缺失（藍）")+"」，可在上方切換。標記不限數量；點已標記的點可取消。換樓層再標記也會保留。拖曳可移動畫面。"+(t.n&&t.fl.join()!==String(f)?"目前全部樓層共 "+t.n+" 處（"+t.txt+"）。":"")})():TOOLTIP[tool];
+mkHint.textContent=f===null?"在下方「缺失照片上傳」的「樓層」填寫缺失所在樓層（例如 5F、B1、RF），就會帶出該樓層平面圖。":!pl?flb(f)+" 還沒有平面圖，請先在上方「平面圖（各樓層）」或「平面圖（標準層）」上傳。":tool==="pin"?(function(){var n=curPins(false).length,t=pinSum(upSite.value);return (n?flb(f)+" 已標記 "+n+" 處。":"點 "+flb(f)+" 平面圖上的位置標記缺失，")+"目前點下去是「"+(ptype==="c"?"共同性缺失（紅）":"一般缺失（藍）")+"」，可在上方切換。標記不限數量；點已標記的點可取消。換樓層再標記也會保留。拖曳可移動畫面。"+(t.n&&t.fl.join()!==String(f)?"目前全部樓層共 "+t.n+" 處（"+t.txt+"）。":"")})():TOOLTIP[tool];
 mkPlan.classList.toggle("sel",tool==="sel");
 if(!pl){mkPlan.innerHTML="";mkPlan.dataset.u=""}else if(mkPlan.dataset.u!==pl.url){mkPlan.innerHTML='<img alt="'+flb(f)+' 平面圖" src="'+pl.url+'"><svg id="mkSvg" class="ed" viewBox="0 0 100 '+(100*(pl.ar||0.75)).toFixed(2)+'" preserveAspectRatio="none"></svg><div class="ov" id="mkOv"></div>';mkPlan.dataset.u=pl.url}
 render()}
