@@ -143,7 +143,12 @@
       var row = {};
       if ("state" in patch) row.state = patch.state;
       if ("off" in patch) row.is_active = !patch.off;
+      if ("name" in patch) row.name = patch.name;
+      if ("dept" in patch) { row.department_id = DEPT_ID[patch.dept]; if (!row.department_id) throw new Error("找不到工程處「" + patch.dept + "」"); }
+      if ("type" in patch) row.project_type = patch.type === "公共" ? "公共工程" : patch.type === "民間" ? "民間工程" : null;
+      if ("prog" in patch) row.progress = patch.prog;
       fail(await sb.from("projects").update(row).eq("id", id).select("id").single(), "更新工地");
+      if (patch.name && patch.name !== name) { SITE_ID[patch.name] = id; delete SITE_ID[name]; }
     },
 
     // ───── 缺失照片：建立檢查紀錄 → 缺失 → 上傳每張照片並連到缺失 ─────
