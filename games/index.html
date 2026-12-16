@@ -95,7 +95,7 @@ const FORMS = {
       secs: [{h: '第一關 智取球來（10 分鐘）', f: [{t: 'int', k: 'balls', lab: '取出的球數', max: 999, unit: '顆'}]},
              {h: '第二關 速跑（5 分鐘）', f: [{t: 'time', k: 'sprint', lab: '6 顆球送完的時間', max: 3600}]},
              {h: '第二關 20 人接力（10 分鐘）', f: [{t: 'time', k: 'relayT', lab: '6 顆球傳完的時間', max: 3600}]}]},
-  4: {rule: '抓得住，也要逃得掉：每隊各派 8 位，8 位不同隊的隊員圍成一圈。左手抓住左邊隊友的食指、同時右手成功逃脫，才算 1 人。<br>請先選擇<b>第幾輪</b>，再輸入這一輪<b>每一隊成功的人數（0～8）</b>，每一輪個別送出。第一輪到第八輪都送出後，依各隊 8 輪加總人數排名：第 1 名 100 分、第 2 名 95 分……第 8 名 65 分；人數一樣同名次同分。', secs: []}
+  4: {rule: '抓得住，也要逃得掉：每隊各派 8 位，8 位不同隊的隊員圍成一圈。左手抓住左邊隊友的食指、同時右手成功逃脫，才算 1 人。<br>請先選擇<b>第幾輪</b>，再輸入這一輪<b>每一隊成功的人數（0～8）</b>，每一輪個別送出。<b>每位裁判都要各自輸入第一輪～第八輪</b>（別的裁判送過也一樣要輸入自己的）。8 位裁判都送完 8 輪後，把所有裁判的人數加總排名：第 1 名 100 分、第 2 名 95 分……第 8 名 65 分；人數一樣同名次同分。', secs: []}
 };
 let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3','4'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
 
@@ -264,18 +264,21 @@ async function send(gid, force){
 
 
 // ── 指尖逃脫戰：選擇第幾輪，一次輸入 8 隊這一輪的成功人數 ──
-const nOf = (tid, c) => { const e = entry(tid, 4), a = e && e.data && Array.isArray(e.data.n) ? e.data.n : null; return a && a[c - 1] != null ? a[c - 1] : null; };
+// 每位裁判各自一份：data.r[裁判姓名] = [第一輪…第八輪]；「已送出」只看自己
+const nOf = (tid, c) => { const e = entry(tid, 4), r = e && e.data && e.data.r, a = r && Array.isArray(r[ME.name]) ? r[ME.name] : null; return a && a[c - 1] != null ? a[c - 1] : null; };
 let CIR = 0; const LUN = ['一','二','三','四','五','六','七','八'];
 const circleDone = c => D.teams.every(t => nOf(t.id, c) != null);
 function drawCircle(){
   const g = D.games.find(x => x.id === 4), C = CIR, N = SCORE.CIRCLES;
   const done = Array.from({length: N}, (_, i) => i + 1).filter(circleDone);
+  const refs = SCORE.g4refs(D.teams, Object.fromEntries(D.teams.map(t => [t.id, {4: entry(t.id, 4)}])));
   const lockedT = tid => { const e = entry(tid, 4); return e && e.locked && ME.role !== 'admin'; };
   $('pane').innerHTML = `<h3 style="margin:0 0 8px">${G.esc(g.label)}　${G.esc(g.name)}</h3>
     <div class="rule">${FORMS[4].rule}</div>
     <div class="sec"><h4>選擇第幾輪</h4><div class="fld"><span class="lb">輪別</span><span><select id="cSel" style="font-size:17px;padding:8px;border-radius:8px">
       <option value="">請選擇</option>${Array.from({length: N}, (_, i) => i + 1).map(c => `<option value="${c}"${c === C ? ' selected' : ''}>第${LUN[c - 1]}輪${circleDone(c) ? '（已送出）' : ''}</option>`).join('')}</select></span></div>
-      <div style="font-size:13px;margin-top:6px;color:#5b6b80">已送出：${done.length ? done.map(c => '第' + LUN[c - 1] + '輪').join('、') : '還沒有'}（${done.length}/${N} 輪）${done.length === N ? '，已可排名' : ''}</div></div>
+      <div style="font-size:13px;margin-top:6px;color:#5b6b80">你（${G.esc(ME.name)}）已送出：${done.length ? done.map(c => '第' + LUN[c - 1] + '輪').join('、') : '還沒有'}（${done.length}/${N} 輪）</div>
+      <div style="font-size:13px;margin-top:4px;color:#5b6b80">已送完 8 輪的裁判：${refs.done.length ? refs.done.map(G.esc).join('、') : '還沒有'}（${refs.done.length}/${SCORE.REFS} 位）${refs.done.length >= SCORE.REFS ? '，已可排名' : ''}</div></div>
     ${C ? `<div class="sec"><h4>第${LUN[C - 1]}輪　各隊成功人數</h4><div style="font-size:13px;color:#5b6b80;margin:-4px 0 6px">沒有填的隊伍，送出時算 0 人。</div>
       ${D.teams.map(t => { const v = nOf(t.id, C); return `<div class="fld"><span class="lb">${G.esc(t.name)}${lockedT(t.id) ? ' 🔒' : ''}</span><span><input id="c_${t.id}" data-t="${t.id}" type="number" inputmode="numeric" min="0" max="8" placeholder="0" value="${v == null ? '' : v}"${lockedT(t.id) ? ' disabled' : ''}> 人</span></div>`; }).join('')}</div>
     <div class="saved${circleDone(C) ? ' has' : ''}" id="saved">${circleDone(C) ? '✓ 第' + LUN[C - 1] + '輪已送出，可以修改後重新送出' : '第' + LUN[C - 1] + '輪尚未送出'}</div>

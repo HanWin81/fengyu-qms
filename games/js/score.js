@@ -6,6 +6,7 @@ const RELAY  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 20 人接力 第
 const BALLS  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 智取球來 第 1～8 名（球數多的名次前）
 const FINGER = [100, 95, 90, 85, 80, 75, 70, 65]; // 指尖逃脫戰 第 1～8 名（人數多的名次前）
 const CIRCLES = 8;                             // 指尖逃脫戰 輪數
+const REFS = 8;                                // 指尖逃脫戰 裁判人數（每位裁判都要送完 8 輪）
 const num = v => typeof v === 'number' && isFinite(v) ? v : null;
 const bool = v => typeof v === 'boolean' ? v : null;
 const at = (a, i) => Array.isArray(a) ? a[i] : undefined;
@@ -56,20 +57,26 @@ function g3all(teams, E){
   });
   return out;
 }
-// 備用遊戲一 指尖逃脫戰（抓得住，也要逃得掉）：第一輪～第八輪各自送出每隊「抓到也成功逃脫」的人數（0～8），
-// 8 輪加總後依人數排名 100/95/…/65；要等 8 輪都送出才排名；人數一樣同名次同分
+// 備用遊戲一 指尖逃脫戰（抓得住，也要逃得掉）：每位裁判各自輸入第一輪～第八輪每隊「抓到也成功逃脫」的人數（0～8），
+// 存在 data.r[裁判姓名] = [8 輪]。所有裁判的人數加總後排名 100/95/…/65；
+// 要等 8 位裁判都送完 8 輪才排名；人數一樣同名次同分
+const g4rounds = (E, id) => { const d = (E[id] || {})[4]; return d && d.data && d.data.r && typeof d.data.r === 'object' ? d.data.r : null; };
+function g4refs(teams, E){
+  const names = new Set(); teams.forEach(t => Object.keys(g4rounds(E, t.id) || {}).forEach(n => names.add(n)));
+  const done = [...names].filter(n => teams.every(t => { const a = (g4rounds(E, t.id) || {})[n]; return Array.isArray(a) && a.length === CIRCLES && a.every(x => x != null); }));
+  return {all: [...names], done};
+}
 function g4all(teams, E){
-  const n = id => { const d = (E[id] || {})[4]; const a = d && d.data && Array.isArray(d.data.n) ? d.data.n : null; return a ? a.map(num) : null; };
-  const rows = teams.map(t => { const a = n(t.id); return {id: t.id, a, got: a ? a.filter(x => x != null).length : 0, v: a ? a.reduce((s, x) => s + (x || 0), 0) : 0}; });
-  const ready = rows.every(r => r.got === CIRCLES);
+  const R0 = g4refs(teams, E), ready = R0.done.length >= REFS;
+  const rows = teams.map(t => { const r = g4rounds(E, t.id); let v = 0; if (r) Object.values(r).forEach(a => (Array.isArray(a) ? a : []).forEach(x => v += num(x) || 0)); return {id: t.id, has: !!r, v}; });
   const R = ready ? compRank(rows, (a, b) => a.v > b.v) : {};
   const out = {};
   rows.forEach(r => {
-    if (!r.a) return;
+    if (!r.has) return;
     const pts = ready ? FINGER[R[r.id] - 1] : null;
     out[r.id] = {score: pts, complete: ready,
-      detail: `逃脫成功 ${r.v} 人（已收 ${r.got}/${CIRCLES} 輪）` + (ready ? `・第${R[r.id]}名 ${pts}` : ''),
-      wait: ready ? '' : '排名分等 8 輪都送出'};
+      detail: `逃脫成功 ${r.v} 人（${R0.done.length}/${REFS} 位裁判已送完 8 輪）` + (ready ? `・第${R[r.id]}名 ${pts}` : ''),
+      wait: ready ? '' : '排名分等 8 位裁判都送完 8 輪'};
   });
   return out;
 }
@@ -89,5 +96,5 @@ function compute(teams, entries){
   });
   return out;
 }
-window.SCORE = {compute, SPRINT, RELAY, BALLS, FINGER, CIRCLES, fmtT};
+window.SCORE = {compute, SPRINT, RELAY, BALLS, FINGER, CIRCLES, REFS, g4refs, fmtT};
 })();

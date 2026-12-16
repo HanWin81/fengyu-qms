@@ -94,7 +94,7 @@ language sql immutable as $$ select v is null or jsonb_typeof(v) in ('null','boo
 -- 檢查各遊戲上傳的資料格式與範圍
 create or replace function public.check_entry(p_game int, d jsonb) returns void
 language plpgsql immutable as $$
-declare i int; prev int; v jsonb;
+declare i int; prev int; v jsonb; k text; a jsonb;
 begin
   if jsonb_typeof(d) <> 'object' or length(d::text) > 2000 then raise exception '資料格式錯誤'; end if;
   if p_game = 1 then          -- 反應大作戰：四關剩餘人數，只能越來越少
@@ -115,10 +115,13 @@ begin
     if not _int_ok(d->'balls', 0, 999) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '取出的球數要在 0～999 之間'; end if;
     if not _num_ok(d->'sprint', 0, 3600) then raise exception '速跑時間格式不對'; end if;
     if not _num_ok(d->'relayT', 0, 3600) then raise exception '接力時間格式不對'; end if;
-  elsif p_game = 4 then       -- 指尖逃脫戰：第一輪～第八輪各自的「抓到也成功逃脫」人數（每輪每隊 0～8）
-    if jsonb_typeof(d->'n') is distinct from 'array' or jsonb_array_length(d->'n') <> 8 then raise exception '資料格式錯誤'; end if;
-    for i in 0..7 loop
-      if not _int_ok(d->'n'->i, 0, 8) then raise exception '每輪每隊的人數要在 0～8 之間'; end if;
+  elsif p_game = 4 then       -- 指尖逃脫戰：{"r": {"裁判姓名": [第一輪～第八輪的人數]}}，每位裁判各自輸入，每輪每隊 0～8
+    if jsonb_typeof(d->'r') is distinct from 'object' then raise exception '資料格式錯誤'; end if;
+    for k, a in select key, value from jsonb_each(d->'r') loop
+      if jsonb_typeof(a) is distinct from 'array' or jsonb_array_length(a) <> 8 then raise exception '資料格式錯誤'; end if;
+      for i in 0..7 loop
+        if not _int_ok(a->i, 0, 8) then raise exception '每輪每隊的人數要在 0～8 之間'; end if;
+      end loop;
     end loop;
   else raise exception '找不到遊戲';
   end if;
@@ -151,14 +154,15 @@ begin
 end $$;
 
 -- 管理員：鎖定 / 解鎖；p_team 或 p_game 為 null 時表示全部
--- 指尖逃脫戰：一次送出某一輪（p_circle = 1～8）8 隊的人數。p_counts = {"隊伍id": 人數, …}，沒填的隊伍不改
+-- 指尖逃脫戰：每位裁判各自送出某一輪（p_circle = 1～8）8 隊的人數，存在 data.r[裁判姓名][輪-1]。
+-- p_counts = {"隊伍id": 人數, …}，沒填的隊伍不改。排名時把所有裁判的人數加總。
 create or replace function public.submit_circle(p_pin text, p_name text, p_circle int, p_counts jsonb)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
-declare r text := check_pin(p_pin); t record; v jsonb; s entries%rowtype;
-  init jsonb := '{"n":[null,null,null,null,null,null,null,null]}';
+declare r text := check_pin(p_pin); n text := trim(coalesce(p_name,'')); t record; v jsonb; s entries%rowtype; base jsonb;
+  blank jsonb := '[null,null,null,null,null,null,null,null]';
 begin
   if r is null then raise exception '密碼錯誤'; end if;
-  if coalesce(trim(p_name),'')='' then raise exception '請填寫裁判姓名'; end if;
+  if n = '' then raise exception '請填寫裁判姓名'; end if;
   if p_circle is null or p_circle not between 1 and 8 then raise exception '請選擇第幾輪（1～8）'; end if;
   if jsonb_typeof(p_counts) is distinct from 'object' then raise exception '資料格式錯誤'; end if;
   for t in select id, name from teams order by id loop
@@ -167,12 +171,12 @@ begin
     if not _int_ok(v, 0, 8) then raise exception '%：人數要在 0～8 之間', t.name; end if;
     select * into s from entries where team_id=t.id and game_id=4 for update;
     if found and s.locked and r <> 'admin' then raise exception '%的指尖逃脫戰已由管理員確認鎖定，不能修改', t.name; end if;
-    insert into entries(team_id,game_id,data,referee,locked,updated_at)
-    values(t.id, 4, jsonb_set(init, array['n', (p_circle-1)::text], v), trim(p_name), false, now())
-    on conflict (team_id,game_id) do update set
-      data = jsonb_set(case when jsonb_typeof(entries.data->'n')='array' and jsonb_array_length(entries.data->'n')=8 then entries.data else init end,
-                       array['n', (p_circle-1)::text], v),
-      referee = excluded.referee, updated_at = now();
+    base := case when found and jsonb_typeof(s.data->'r')='object' then s.data else '{"r":{}}'::jsonb end;
+    if jsonb_typeof(base->'r'->n) is distinct from 'array' or jsonb_array_length(base->'r'->n) <> 8 then
+      base := jsonb_set(base, array['r', n], blank); end if;
+    base := jsonb_set(base, array['r', n, (p_circle-1)::text], v);
+    insert into entries(team_id,game_id,data,referee,locked,updated_at) values(t.id, 4, base, n, false, now())
+    on conflict (team_id,game_id) do update set data = excluded.data, referee = excluded.referee, updated_at = now();
   end loop;
   delete from tiebreak where true;
   return jsonb_build_object('ok', true);
