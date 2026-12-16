@@ -5,7 +5,7 @@ const SPRINT = [20, 9, 8, 7, 6, 5, 4, 3];      // 球球相傳 速跑 第 1～8 
 const RELAY  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 20 人接力 第 1～8 名
 const BALLS  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 智取球來 第 1～8 名（球數多的名次前）
 const FINGER = [100, 95, 90, 85, 80, 75, 70, 65]; // 指尖逃脫戰 第 1～8 名（人數多的名次前）
-const CIRCLES = 8;                             // 指尖逃脫戰 圈數（每圈一位裁判）
+const CIRCLES = 8;                             // 指尖逃脫戰 輪數
 const num = v => typeof v === 'number' && isFinite(v) ? v : null;
 const bool = v => typeof v === 'boolean' ? v : null;
 const at = (a, i) => Array.isArray(a) ? a[i] : undefined;
@@ -56,8 +56,8 @@ function g3all(teams, E){
   });
   return out;
 }
-// 備用遊戲一 指尖逃脫戰（抓得住，也要逃得掉）：8 圈裁判各自輸入每隊「抓到也成功逃脫」的人數（三輪合計），
-// 8 圈加總後依人數排名 100/95/…/65；要等 8 圈都輸入完才排名；人數一樣同名次同分
+// 備用遊戲一 指尖逃脫戰（抓得住，也要逃得掉）：第一輪～第八輪各自送出每隊「抓到也成功逃脫」的人數（0～8），
+// 8 輪加總後依人數排名 100/95/…/65；要等 8 輪都送出才排名；人數一樣同名次同分
 function g4all(teams, E){
   const n = id => { const d = (E[id] || {})[4]; const a = d && d.data && Array.isArray(d.data.n) ? d.data.n : null; return a ? a.map(num) : null; };
   const rows = teams.map(t => { const a = n(t.id); return {id: t.id, a, got: a ? a.filter(x => x != null).length : 0, v: a ? a.reduce((s, x) => s + (x || 0), 0) : 0}; });
@@ -68,8 +68,8 @@ function g4all(teams, E){
     if (!r.a) return;
     const pts = ready ? FINGER[R[r.id] - 1] : null;
     out[r.id] = {score: pts, complete: ready,
-      detail: `逃脫成功 ${r.v} 人（已收 ${r.got}/${CIRCLES} 圈）` + (ready ? `・第${R[r.id]}名 ${pts}` : ''),
-      wait: ready ? '' : '排名分等 8 圈裁判都輸入完'};
+      detail: `逃脫成功 ${r.v} 人（已收 ${r.got}/${CIRCLES} 輪）` + (ready ? `・第${R[r.id]}名 ${pts}` : ''),
+      wait: ready ? '' : '排名分等 8 輪都送出'};
   });
   return out;
 }

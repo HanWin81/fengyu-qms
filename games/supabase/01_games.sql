@@ -108,10 +108,10 @@ begin
     if not _int_ok(d->'balls', 0, 999) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '取出的球數要在 0～999 之間'; end if;
     if not _num_ok(d->'sprint', 0, 3600) then raise exception '速跑時間格式不對'; end if;
     if not _num_ok(d->'relayT', 0, 3600) then raise exception '接力時間格式不對'; end if;
-  elsif p_game = 4 then       -- 指尖逃脫戰：8 圈各自的「抓到也成功逃脫」人數（三輪合計，每圈每隊 0～3）
+  elsif p_game = 4 then       -- 指尖逃脫戰：第一輪～第八輪各自的「抓到也成功逃脫」人數（每輪每隊 0～8）
     if jsonb_typeof(d->'n') is distinct from 'array' or jsonb_array_length(d->'n') <> 8 then raise exception '資料格式錯誤'; end if;
     for i in 0..7 loop
-      if not _int_ok(d->'n'->i, 0, 3) then raise exception '每圈每隊的人數要在 0～3 之間'; end if;
+      if not _int_ok(d->'n'->i, 0, 8) then raise exception '每輪每隊的人數要在 0～8 之間'; end if;
     end loop;
   else raise exception '找不到遊戲';
   end if;
@@ -142,7 +142,7 @@ begin
 end $$;
 
 -- 管理員：鎖定 / 解鎖；p_team 或 p_game 為 null 時表示全部
--- 指尖逃脫戰：一圈的裁判一次送出 8 隊的人數。p_counts = {"隊伍id": 人數, …}，沒填的隊伍不改
+-- 指尖逃脫戰：一次送出某一輪（p_circle = 1～8）8 隊的人數。p_counts = {"隊伍id": 人數, …}，沒填的隊伍不改
 create or replace function public.submit_circle(p_pin text, p_name text, p_circle int, p_counts jsonb)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare r text := check_pin(p_pin); t record; v jsonb; s entries%rowtype;
@@ -150,12 +150,12 @@ declare r text := check_pin(p_pin); t record; v jsonb; s entries%rowtype;
 begin
   if r is null then raise exception '密碼錯誤'; end if;
   if coalesce(trim(p_name),'')='' then raise exception '請填寫裁判姓名'; end if;
-  if p_circle is null or p_circle not between 1 and 8 then raise exception '請選擇第幾圈（1～8）'; end if;
+  if p_circle is null or p_circle not between 1 and 8 then raise exception '請選擇第幾輪（1～8）'; end if;
   if jsonb_typeof(p_counts) is distinct from 'object' then raise exception '資料格式錯誤'; end if;
   for t in select id, name from teams order by id loop
     v := p_counts->(t.id::text);
     if v is null or jsonb_typeof(v)='null' then continue; end if;
-    if not _int_ok(v, 0, 3) then raise exception '%：人數要在 0～3 之間', t.name; end if;
+    if not _int_ok(v, 0, 8) then raise exception '%：人數要在 0～8 之間', t.name; end if;
     select * into s from entries where team_id=t.id and game_id=4 for update;
     if found and s.locked and r <> 'admin' then raise exception '%的指尖逃脫戰已由管理員確認鎖定，不能修改', t.name; end if;
     insert into entries(team_id,game_id,data,referee,locked,updated_at)
