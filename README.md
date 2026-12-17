@@ -1,6 +1,6 @@
 # 豐譽 AI 工程品質管理平台
 
-工程品質與缺失管理系統。前端是網頁（之後放在 Vercel 或 Netlify），資料放在 Supabase。
+工程品質與缺失管理系統。前端是網頁，放在 Cloudflare Pages，資料放在 Supabase。
 
 ## 第一階段範圍
 
@@ -33,12 +33,18 @@ Supabase 專案 fengyu-qms 裡已經有一套資料表（工程處、工地 proj
 
 不需要編譯，任何靜態網站主機都可以直接放。
 
-## 部署到 Vercel
+## 部署到 Cloudflare Pages
 
-1. 到 vercel.com 用 GitHub 帳號登入 → Add New → Project → 選 `HanWin81/fengyu-qms` → Import。
-2. Framework Preset 選 **Other**，其他設定都不用改 → Deploy。
-3. 部署完成後會得到網址，例如 `https://fengyu-qms.vercel.app`。
-4. 回到 Supabase：Authentication → URL Configuration，把 **Site URL** 改成這個網址，**Redirect URLs** 也加入這個網址（忘記密碼信的連結才會導回網站）。
+網站放在 Cloudflare Pages，和 GitHub 連動：推到正式分支 `claude/phase1-database` 後會自動重新部署，幾分鐘後網址上就是新版。遊戲儀表板（`/games/`）跟著同一個網站一起部署。
+
+第一次設定（已設定過就不用再做）：
+1. 到 dash.cloudflare.com → Workers & Pages → 建立 → Pages → 連接到 Git → 選 `HanWin81/fengyu-qms`。
+2. 正式分支（Production branch）選 `claude/phase1-database`。
+3. 架構預設（Framework preset）選 **None**，建置命令留空，建置輸出目錄填 `/` → 儲存並部署。
+4. 部署完成後會得到網址（`https://專案名稱.pages.dev`，或你綁定的自訂網域）。
+5. 回到 Supabase：Authentication → URL Configuration，把 **Site URL** 改成這個網址，**Redirect URLs** 也加入這個網址（忘記密碼信的連結才會導回網站）。
+
+確認有沒有上線：Cloudflare → Workers & Pages → 點這個網站 → 部署（Deployments），最新一筆應該是剛推上去的那次修改。其他分支會產生預覽網址，不影響正式網址。
 
 ## 帳號管理（目前用 Supabase 後台）
 
