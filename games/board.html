@@ -60,6 +60,9 @@ td.flash{background:#fff3b0!important}
 #pv .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:#fff}
 #pv .ctl input{width:auto;flex:1;min-width:200px}
 .stats[hidden]{display:none}
+#imgM{z-index:70}
+#imgM .card{max-width:900px;max-height:94vh;overflow:auto}
+#imgM img{max-width:100%;border-radius:8px;display:block;margin-top:8px;-webkit-touch-callout:default}
 #edM .card{max-width:560px;max-height:92vh;overflow:auto}
 #edM .btns{flex-wrap:wrap}
 .g4g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 8px}
@@ -113,6 +116,13 @@ td.flash{background:#fff3b0!important}
   <div class="row end btns" style="justify-content:space-between">
     <button class="ghost" id="edLock"></button><button class="ghost" id="edEdit">✏️ 編輯分數</button><button class="warn" id="edClr">清除這個遊戲的資料</button><button class="ghost" data-close>關閉</button>
   </div>
+</div></div>
+
+<div class="modal" id="imgM"><div class="card">
+  <h3>儲存圖片</h3>
+  <div class="muted">手機請<b>長按下方圖片</b>，選「儲存圖片」或「分享」；電腦請在圖片上按右鍵「另存圖片」。</div>
+  <img id="imgV" alt="圖片">
+  <div class="row end"><button class="ghost" data-close>關閉</button></div>
 </div></div>
 
 <div id="pv"><div class="in">
@@ -316,8 +326,20 @@ let PT = 0;
 $('pvT').oninput = $('pvS').oninput = () => { localStorage.setItem('pvT', $('pvT').value); localStorage.setItem('pvS', $('pvS').value); clearTimeout(PT); PT = setTimeout(paint, 250); };
 async function paint(){ await Poster.draw($('cv'), R, D, $('pvT').value, $('pvS').value); }
 $('pvX').onclick = () => $('pv').classList.remove('on');
-function savePng(cv, name){
-  cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }, 'image/png');
+// 存圖：電腦直接下載；手機先用系統分享（可存到相簿或傳 LINE），不支援時顯示圖片讓使用者長按儲存
+// （手機與 LINE 內建瀏覽器常擋直接下載，會跳「正在嘗試開啟外部應用程式」）
+const MOBILE = /Android|iPhone|iPad|iPod|Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+async function savePng(cv, name){
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+  if (MOBILE) {
+    const file = new File([blob], name, {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [file]})) {
+      try { await navigator.share({files: [file], title: name}); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    $('imgV').src = cv.toDataURL('image/png'); $('imgM').classList.add('on'); return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
 $('pvPng').onclick = () => savePng($('cv'), ($('pvT').value || '成績海報').replace(/[\\/:*?"<>|]/g, '') + '.png');
 
@@ -325,7 +347,7 @@ $('pvPng').onclick = () => savePng($('cv'), ($('pvT').value || '成績海報').r
 $('boardImg').onclick = async () => {
   const btn = $('boardImg'); btn.disabled = true;
   try { await refresh(); const cv = await Poster.board(R); const n = new Date(), p = x => String(x).padStart(2, '0');
-    savePng(cv, `成績排名_${n.getMonth() + 1}${p(n.getDate())}_${p(n.getHours())}${p(n.getMinutes())}.png`); }
+    await savePng(cv, `成績排名_${n.getMonth() + 1}${p(n.getDate())}_${p(n.getHours())}${p(n.getMinutes())}.png`); }
   catch (e) { G.toast(e.message, true); }
   finally { btn.disabled = false; }
 };
