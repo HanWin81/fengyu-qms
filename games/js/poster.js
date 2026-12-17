@@ -29,7 +29,7 @@ function background(c){
 
 function title(c, t, s){
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  const px = fit(c, t, 900, 100, 1500, 40);
+  const px = fit(c, t, 900, 100, 1000, 40);
   c.lineJoin = 'round';
   c.lineWidth = 18; c.strokeStyle = '#061a45'; c.strokeText(t, W / 2, 132);
   const g = c.createLinearGradient(0, 132 - px, 0, 132); g.addColorStop(0, '#fff6c4'); g.addColorStop(.5, '#ffd23f'); g.addColorStop(1, '#f29d00');
@@ -38,6 +38,77 @@ function title(c, t, s){
   star(c, W / 2 - tw / 2 - 60, 98, 26, '#ffd23f'); star(c, W / 2 + tw / 2 + 60, 98, 26, '#ffd23f');
   star(c, W / 2 - tw / 2 - 105, 70, 13, '#fff'); star(c, W / 2 + tw / 2 + 105, 70, 13, '#fff');
   if (s) { fit(c, s, 700, 36, 1400, 18); c.fillStyle = '#ffffff'; c.fillText(s, W / 2, 192); }
+}
+
+// 公司標誌（左上白底牌）與標語（右上）
+const SLOGAN = ['豐耕肆貳', '厚積成譽'];
+let LOGO = null;
+function loadLogo(){
+  if (!LOGO) LOGO = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { LOGO = null; ok(null); }; i.src = 'img/logo.png'; });
+  return LOGO;
+}
+function brand(c, img){
+  if (img) {
+    const w = 310, h = w * img.height / img.width, x = 36, y = 30, p = 14;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.3)'; c.shadowBlur = 16; c.shadowOffsetY = 4;
+    rr(c, x, y, w + p * 2, h + p * 2, 18); c.fillStyle = '#fff'; c.fill(); c.restore();
+    c.drawImage(img, x + p, y + p, w, h);
+  }
+  c.save(); c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+  c.font = `900 54px "Noto Serif TC","Songti TC","PMingLiU",serif`; try { c.letterSpacing = '8px'; } catch (e) {}
+  c.fillStyle = '#ffd23f'; c.fillRect(W - 312, 44, 5, 132);
+  c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 10; c.shadowOffsetY = 3; c.fillStyle = '#ffffff';
+  c.fillText(SLOGAN[0], W - 34, 98); c.fillText(SLOGAN[1], W - 34, 166);
+  c.restore();
+}
+
+// 成績表圖片：目前各隊各遊戲分數、總分、排名（依名次），寬 1600
+async function boardCanvas(R){
+  const rows = R.rows, games = R.main, now = new Date();
+  const BW = 1600, X = 40, TW = BW - 80, top = 190, hh = 104, rh = 90, BH = top + hh + rows.length * rh + 80;
+  const cN = 330, cT = 170, cR = 150, gw = (TW - cN - cT - cR) / Math.max(1, games.length);
+  const cv = document.createElement('canvas'); cv.width = BW; cv.height = BH; const c = cv.getContext('2d');
+  const txt = rows.map(r => r.name).join('') + games.map(g => g.label + g.name).join('') + '🏆目前成績與排名隊伍名稱總分排名同分待排名進行中更新時間已完成尚未有遊戲全部完成總分＝表上各遊戲分數加總。「」的要等各隊都完成才會算出—：，、0123456789/';
+  try { await Promise.all([document.fonts.load(`900 40px "Noto Sans TC"`, txt), document.fonts.load(`700 40px "Noto Sans TC"`, txt)]); } catch (e) {}
+  const f = (w, px) => font(c, w, px), ft = (s, w, px, max) => fit(c, s, w, px, max, 14);
+  c.fillStyle = '#eef3fb'; c.fillRect(0, 0, BW, BH);
+  const g = c.createLinearGradient(0, 0, BW, 0); g.addColorStop(0, '#0d3b8a'); g.addColorStop(1, '#1f5fbf'); c.fillStyle = g; c.fillRect(0, 0, BW, 160);
+  c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = '#fff'; f(900, 52); c.fillText('🏆 目前成績與排名', X + 10, 62);
+  const done = games.filter(gm => rows.every(r => r.cells[gm.id] && r.cells[gm.id].complete)).map(gm => gm.name);
+  c.fillStyle = '#ffe27a'; f(700, 26);
+  c.fillText(`更新時間 ${now.toLocaleDateString('zh-TW')} ${now.toLocaleTimeString('zh-TW', {hour12: false})}　已完成：${done.length ? done.join('、') : '尚未有遊戲全部完成'}`, X + 12, 124);
+  c.save(); c.shadowColor = 'rgba(13,59,138,.12)'; c.shadowBlur = 24; c.shadowOffsetY = 6; rr(c, X, top, TW, hh + rows.length * rh, 18); c.fillStyle = '#fff'; c.fill(); c.restore();
+  c.save(); rr(c, X, top, TW, hh + rows.length * rh, 18); c.clip();
+  c.fillStyle = '#dbe6f5'; c.fillRect(X, top, TW, hh); c.fillStyle = '#b9cbe6'; c.fillRect(X, top + hh - 3, TW, 3);
+  c.fillStyle = '#14213d'; f(900, 28); c.textAlign = 'left'; c.fillText('隊伍名稱', X + 28, top + hh / 2);
+  c.textAlign = 'center';
+  games.forEach((gm, i) => { const cx = X + cN + gw * i + gw / 2; c.fillStyle = '#1f5fbf'; ft(gm.label, 700, 22, gw - 16); c.fillText(gm.label, cx, top + 34); c.fillStyle = '#14213d'; ft(gm.name, 900, 28, gw - 16); c.fillText(gm.name, cx, top + 70); });
+  f(900, 28); c.fillStyle = '#14213d'; c.fillText('總分', X + cN + gw * games.length + cT / 2, top + hh / 2); c.fillText('排名', X + TW - cR / 2, top + hh / 2);
+  const MC = {1: ['#ffe680', '#f2b400', '#5c3d00'], 2: ['#f4f6f9', '#aeb7c4', '#2b3442'], 3: ['#f3c59a', '#c27a3e', '#4a2405']};
+  rows.forEach((r, i) => {
+    const y = top + hh + i * rh, cy = y + rh / 2;
+    if (i % 2) { c.fillStyle = '#f6f9fd'; c.fillRect(X, y, TW, rh); }
+    c.fillStyle = '#e6ecf5'; c.fillRect(X, y + rh - 1, TW, 1);
+    c.textAlign = 'left'; c.fillStyle = '#14213d'; ft(r.name, 900, 32, cN - 40); c.fillText(r.name, X + 28, cy);
+    c.textAlign = 'center';
+    games.forEach((gm, j) => {
+      const s = r.cells[gm.id], cx = X + cN + gw * j + gw / 2;
+      if (!s || s.score == null) { c.fillStyle = '#c3ccd9'; f(700, 30); c.fillText('—', cx, s && s.wait ? cy - 12 : cy);
+        if (s && s.wait) { c.fillStyle = '#b86e00'; f(700, 18); c.fillText('待排名', cx, cy + 20); } return; }
+      c.fillStyle = s.locked ? '#0d3b8a' : '#14213d'; f(700, 34); c.fillText(s.score, cx, s.complete ? cy : cy - 12);
+      if (!s.complete) { c.fillStyle = '#b86e00'; f(700, 18); c.fillText('進行中', cx, cy + 22); }
+    });
+    c.fillStyle = r.any ? '#0d3b8a' : '#c3ccd9'; f(900, 42); c.fillText(r.total, X + cN + gw * games.length + cT / 2, cy);
+    const rx = X + TW - cR / 2, m = r.any && MC[r.rank], ry = r.tie ? cy - 9 : cy;
+    c.beginPath(); c.arc(rx, ry, 27, 0, 7);
+    if (m) { const mg = c.createLinearGradient(rx - 27, ry - 27, rx + 27, ry + 27); mg.addColorStop(0, m[0]); mg.addColorStop(1, m[1]); c.fillStyle = mg; } else c.fillStyle = '#e6ecf5';
+    c.fill(); c.fillStyle = m ? m[2] : '#14213d'; f(900, 26); c.fillText(r.rank, rx, ry + 1);
+    if (r.tie) { c.fillStyle = '#d6452f'; f(900, 16); c.fillText('同分', rx, cy + 33); }
+  });
+  c.restore();
+  c.textAlign = 'left'; c.fillStyle = '#6b7a90'; f(700, 20);
+  c.fillText('總分＝表上各遊戲分數加總。「待排名」的遊戲要等各隊都完成才會算出分數。', X + 6, BH - 40);
+  return cv;
 }
 
 const MED = {
@@ -127,13 +198,16 @@ function others(c, rows, main){
 }
 
 window.Poster = {
+  board: boardCanvas,
   async draw(cv, R, D, t, s){
     const main = R.main;
     const txt = (t || '') + (s || '') + R.rows.map(r => r.name + r.total).join('') + main.map(g => g.name).join('') + '冠軍亞軍季軍其他名次總分—｜　0123456789';
-    try { await Promise.all([document.fonts.load(`900 40px "Noto Sans TC"`, txt), document.fonts.load(`700 40px "Noto Sans TC"`, txt)]); } catch (e) {}
+    try { await Promise.all([document.fonts.load(`900 40px "Noto Sans TC"`, txt), document.fonts.load(`700 40px "Noto Sans TC"`, txt), document.fonts.load(`900 54px "Noto Serif TC"`, SLOGAN.join(''))]); } catch (e) {}
+    const img = await loadLogo();
     const c = cv.getContext('2d');
     c.clearRect(0, 0, W, H);
     background(c);
+    brand(c, img);
     title(c, t || '成績揭曉', s);
     podium(c, R.rows, main);
     others(c, R.rows, main);

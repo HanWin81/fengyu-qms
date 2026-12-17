@@ -59,6 +59,12 @@ td.flash{background:#fff3b0!important}
 #pv canvas{width:100%;height:auto;border-radius:10px;box-shadow:0 8px 40px #0008;display:block;background:#0d3b8a}
 #pv .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;color:#fff}
 #pv .ctl input{width:auto;flex:1;min-width:200px}
+.stats[hidden]{display:none}
+#edM .card{max-width:560px;max-height:92vh;overflow:auto}
+#edM .btns{flex-wrap:wrap}
+.g4g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 8px}
+.g4g label{font-size:13px;color:#4b5b73;display:block}
+.g4g input{text-align:center;font-size:18px;font-weight:700;padding:6px 4px}
 </style>
 </head>
 <body>
@@ -70,12 +76,13 @@ td.flash{background:#fff3b0!important}
       <b>管理員模式</b><span style="opacity:.8;font-size:14px">點表格裡的分數可以修改、確認鎖定或清除</span><span class="sp"></span>
       <button class="ghost" id="lockAll">全部確認鎖定</button>
       <button class="ghost" id="unlockAll">全部解鎖</button>
+      <button class="ghost" id="boardImg">📥 下載成績表圖片</button>
       <button id="posterBtn" style="background:#ffd23f;color:#3b2a00">🏆 產生頒獎海報</button>
       <button class="ghost" id="resetBtn">清空全部分數</button>
       <button class="ghost" id="admOut">離開</button>
     </div>
     <div id="tieBox"></div>
-    <div class="stats">
+    <div class="stats" id="statsBox" hidden>
       <div class="stat"><b id="sFill">0/0</b><span>已填格數</span></div>
       <div class="stat"><b id="sLock">0</b><span>管理員已確認</span></div>
       <div class="stat"><b id="sTop">—</b><span>目前第一名</span></div>
@@ -102,9 +109,9 @@ td.flash{background:#fff3b0!important}
 <div class="modal" id="edM"><div class="card">
   <h3 id="edT"></h3>
   <div id="edInfo" style="line-height:1.6"></div>
-  <p class="muted">要修改關卡資料，請到「裁判輸入」頁用管理員密碼登入，就能修改任何隊伍（含已鎖定的）。</p>
-  <div class="row end" style="justify-content:space-between">
-    <button class="ghost" id="edLock"></button><button class="warn" id="edClr">清除這個遊戲的資料</button><button class="ghost" data-close>關閉</button>
+  <div id="edForm" hidden style="margin-top:12px"></div>
+  <div class="row end btns" style="justify-content:space-between">
+    <button class="ghost" id="edLock"></button><button class="ghost" id="edEdit">✏️ 編輯分數</button><button class="warn" id="edClr">清除這個遊戲的資料</button><button class="ghost" data-close>關閉</button>
   </div>
 </div></div>
 
@@ -123,10 +130,11 @@ td.flash{background:#fff3b0!important}
 <script src="js/config.js"></script>
 <script src="js/score.js"></script>
 <script src="js/game.js"></script>
+<script src="js/forms.js"></script>
 <script src="js/poster.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let D = null, R = null, SORT = localStorage.getItem('boardSort') || 'rank', PIN = sessionStorage.getItem('admPin'), PREV = {}, firstLoad = true;
+let D = null, R = null, SORT = localStorage.getItem('boardSort') || 'rank', PIN = null, PREV = {}, firstLoad = true;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('on'));
 
 if (!G.ready) $('nocfg').hidden = false;
@@ -172,7 +180,7 @@ function draw(){
 
 function drawTies(){
   const box = $('tieBox');
-  if (!R.ties.length) { box.style.display = 'none'; return; }
+  if (!R.ties.length || !PIN) { box.style.display = 'none'; box.dataset.h = ''; return; }   // 同分提示只給管理員看
   box.style.display = 'block';
   let h = `<h3>⚠️ 有同分，請先不要公布結果</h3><div>${R.ties.map(g => g.teams.map(t => t.name).join('、') + `　都是 <b>${g.total}</b> 分（並列第 ${g.teams[0].rank} 名）`).join('<br>')}</div>`;
   if (!PIN) h += '<div class="muted" style="margin-top:6px">請管理員處理（例如加賽或決定名次）後再產生海報。</div>';
@@ -203,6 +211,7 @@ function drawTies(){
 // ── 管理員 ──
 function setAdm(){
   $('admBar').classList.toggle('on', !!PIN);
+  $('statsBox').hidden = !PIN;   // 統計卡片只在管理員模式顯示
   $('admBtn').style.display = PIN ? 'none' : '';
   if (R) draw();
 }
@@ -212,10 +221,12 @@ $('pinOk').onclick = async () => {
   try {
     const r = await G.checkPin($('pinIn').value);
     if (r !== 'admin') { $('pinErr').textContent = '管理員密碼不正確'; return; }
-    PIN = $('pinIn').value; sessionStorage.setItem('admPin', PIN); $('pinM').classList.remove('on'); $('tieBox').dataset.h = ''; setAdm();
+    PIN = $('pinIn').value; $('pinM').classList.remove('on'); $('tieBox').dataset.h = ''; setAdm();
   } catch (e) { $('pinErr').textContent = e.message; }
 };
-$('admOut').onclick = () => { PIN = null; sessionStorage.removeItem('admPin'); $('tieBox').dataset.h = ''; setAdm(); };
+// 管理員模式不記住：重新整理或離開這頁就要重新輸入密碼
+sessionStorage.removeItem('admPin');
+$('admOut').onclick = () => { PIN = null; $('tieBox').dataset.h = ''; setAdm(); };
 function adminErr(e){
   if (/管理員密碼/.test(e.message)) { G.toast('管理員密碼已變更，請重新登入', true); $('admOut').click(); }
   else G.toast(e.message, true);
@@ -230,7 +241,51 @@ function openEd(k){
   $('edInfo').innerHTML = c ? `<b style="font-size:22px">${c.score == null ? '—' : c.score} 分</b>${c.complete ? '' : '（' + G.esc(c.wait || '進行中') + '）'}<br>${G.esc(c.detail)}<br><span class="muted">${c.referee ? G.esc(c.referee) + ' 於 ' + G.time(c.updated_at) + ' 填寫' : ''}${c.locked ? '，已確認鎖定' : ''}</span>` : '尚未填寫';
   $('edLock').textContent = c && c.locked ? '🔓 解除鎖定' : '🔒 確認鎖定';
   $('edLock').disabled = !(c && c.referee); $('edClr').disabled = !c;
+  $('edForm').hidden = true; $('edForm').innerHTML = ''; $('edEdit').hidden = false;
   $('edM').classList.add('on');
+}
+
+// ── 管理員直接編輯分數（改關卡資料，分數依規則自動換算；已鎖定的也能改，鎖定狀態不變） ──
+const edEntry = () => D.entries.find(x => x.team_id === ED.tid && x.game_id === ED.gid);
+const RES = '<div class="res"><div>修改後<small id="edDet"></small></div><b id="edPts">—</b></div><div class="row end"><button id="edSave">儲存修改</button></div>';
+function edPreview(data){
+  const ents = D.entries.filter(e => !(e.team_id === ED.tid && e.game_id === ED.gid)).concat([{team_id: ED.tid, game_id: ED.gid, data}]);
+  const c = (SCORE.compute(D.teams, ents)[ED.tid] || {})[ED.gid];
+  $('edPts').textContent = c && c.score != null ? c.score + ' 分' : '—';
+  $('edDet').textContent = c ? c.detail + (c.wait ? '（' + c.wait + '）' : '') : '';
+}
+async function edSave(d){
+  $('edSave').disabled = true;
+  try { await G.rpc('submit_entry', {p_pin: PIN, p_name: '管理員', p_team: ED.tid, p_game: ED.gid, p_data: d, p_force: true}); $('edM').classList.remove('on'); G.toast('✓ 分數已修改'); refresh(); }
+  catch (e) { adminErr(e); }
+  finally { if ($('edSave')) $('edSave').disabled = false; }
+}
+$('edEdit').onclick = () => { $('edEdit').hidden = true; $('edForm').hidden = false; ED.gid === 4 ? edG4() : edForm(); };
+function edForm(){
+  const F = FORMS[ED.gid], e = edEntry(), data = e ? e.data : {}, box = $('edForm');
+  box.innerHTML = `<div class="rule">${F.rule}</div>${F.secs.map(sec => `<div class="sec"><h4>${sec.h}</h4>${sec.f.map(f => fieldHtml(f, getP(data, f.k), 'a_')).join('')}</div>`).join('')}${RES}`;
+  const upd = () => edPreview(readForm(ED.gid, 'a_').d);
+  box.querySelectorAll('.yn').forEach(yn => yn.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const v = yn.dataset.v === b.dataset.b ? '' : b.dataset.b; yn.dataset.v = v;
+    yn.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.b === v)); upd();
+  }));
+  box.querySelectorAll('input').forEach(x => x.oninput = x.onchange = upd);
+  upd();
+  $('edSave').onclick = () => { const {d, err} = readForm(ED.gid, 'a_'); if (err) return G.toast(err, true); edSave(d); };
+}
+// 指尖逃脫戰：逐位裁判修改第一～八輪的人數
+function edG4(){
+  const e = edEntry(), r = e && e.data && e.data.r && typeof e.data.r === 'object' ? e.data.r : {}, names = Object.keys(r);
+  const LUN = ['一','二','三','四','五','六','七','八'], box = $('edForm');
+  if (!names.length) { box.innerHTML = '<div class="rule">這一隊還沒有裁判送出指尖逃脫戰的人數，請到「裁判輸入」頁輸入。</div>'; return; }
+  box.innerHTML = `<div class="rule">修改每位裁判記錄的各輪成功人數（0～8，空白＝該輪未送出）。</div>` +
+    names.map((n, ni) => `<div class="sec"><h4>裁判：${G.esc(n)}</h4><div class="g4g">${LUN.map((l, c) => { const v = Array.isArray(r[n]) ? r[n][c] : null; return `<span><label for="a4_${ni}_${c}">第${l}輪</label><input id="a4_${ni}_${c}" type="number" inputmode="numeric" min="0" max="8" value="${v == null ? '' : v}"></span>`; }).join('')}</div></div>`).join('') + RES;
+  const read = () => { const o = {}; let err = '';
+    names.forEach((n, ni) => { o[n] = LUN.map((l, c) => { const s = $(`a4_${ni}_${c}`).value.trim(); if (s === '') return null; if (!/^[0-8]$/.test(s)) { err = err || `${n} 第${l}輪的人數要在 0～8 之間`; return null; } return +s; }); });
+    return {d: {r: o}, err}; };
+  box.querySelectorAll('input').forEach(x => x.oninput = () => edPreview(read().d));
+  edPreview(read().d);
+  $('edSave').onclick = () => { const {d, err} = read(); if (err) return G.toast(err, true); edSave(d); };
 }
 $('edLock').onclick = async () => {
   try { await G.rpc('admin_lock', {p_pin: PIN, p_team: ED.tid, p_game: ED.gid, p_locked: !ED.c.locked}); $('edM').classList.remove('on'); refresh(); } catch (e) { adminErr(e); }
@@ -261,8 +316,18 @@ let PT = 0;
 $('pvT').oninput = $('pvS').oninput = () => { localStorage.setItem('pvT', $('pvT').value); localStorage.setItem('pvS', $('pvS').value); clearTimeout(PT); PT = setTimeout(paint, 250); };
 async function paint(){ await Poster.draw($('cv'), R, D, $('pvT').value, $('pvS').value); }
 $('pvX').onclick = () => $('pv').classList.remove('on');
-$('pvPng').onclick = () => {
-  $('cv').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = ($('pvT').value || '成績海報').replace(/[\\/:*?"<>|]/g, '') + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }, 'image/png');
+function savePng(cv, name){
+  cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }, 'image/png');
+}
+$('pvPng').onclick = () => savePng($('cv'), ($('pvT').value || '成績海報').replace(/[\\/:*?"<>|]/g, '') + '.png');
+
+// ── 成績表圖片：把目前的分數表畫成 PNG，方便各遊戲結束後發到群組 ──
+$('boardImg').onclick = async () => {
+  const btn = $('boardImg'); btn.disabled = true;
+  try { await refresh(); const cv = await Poster.board(R); const n = new Date(), p = x => String(x).padStart(2, '0');
+    savePng(cv, `成績排名_${n.getMonth() + 1}${p(n.getDate())}_${p(n.getHours())}${p(n.getMinutes())}.png`); }
+  catch (e) { G.toast(e.message, true); }
+  finally { btn.disabled = false; }
 };
 </script>
 </body>

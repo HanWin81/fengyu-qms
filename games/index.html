@@ -20,24 +20,6 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
 .tab.on{background:#1f5fbf;color:#fff;border-color:#1f5fbf}.tab.on small{color:#ffe27a}
 .tab.bk{border-style:dashed}
 .tab i{font-style:normal;font-size:12px;margin-left:4px}
-.rule{font-size:13px;color:#4b5b73;background:#f2f6fc;border-radius:10px;padding:10px 12px;margin-bottom:12px;line-height:1.55}
-.sec{border-top:1px solid #e6ecf5;padding:12px 0}
-.sec:first-of-type{border-top:0}
-.sec h4{margin:0 0 8px;font-size:16px}
-.fld{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:6px 0}
-.fld .lb{font-size:15px}
-.fld input[type=number]{width:96px;text-align:center;font-size:20px;font-weight:700;padding:8px 4px}
-.tm{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.tm input[type=number]{width:70px}
-.tm label{font-size:14px;display:flex;gap:4px;align-items:center;white-space:nowrap}
-.tm input[type=checkbox]{width:20px;height:20px}
-.yn{display:flex;gap:6px}
-.yn button{background:#fff;color:#14213d;border:2px solid #c6d2e3;padding:8px 12px;min-width:76px}
-.yn button.on{background:#1d8a4e;border-color:#1d8a4e;color:#fff}
-.yn button.on.no{background:#d6452f;border-color:#d6452f}
-.res{display:flex;justify-content:space-between;align-items:center;background:#0d3b8a;color:#fff;border-radius:12px;padding:12px 16px;margin-top:8px;gap:10px}
-.res b{font-size:30px;font-weight:900;color:#ffd23f}
-.res small{display:block;opacity:.85;font-size:12px;line-height:1.4}
 .saved{font-size:13px;margin:10px 0 4px;color:#6b7a90}
 .saved.has{color:#1d8a4e;font-weight:700}
 .saved.dirty{color:#b86e00;font-weight:700}
@@ -81,22 +63,10 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
 <script src="js/config.js"></script>
 <script src="js/score.js"></script>
 <script src="js/game.js"></script>
+<script src="js/forms.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const TEAMS0 = ['總公司一隊','總公司二隊','北工處一隊','北工處二隊','宜蘭工程處','中區工程處','臺南工程處','高屏工程處'];
-const R3 = [0, 1, 2], CN = ['一', '二', '三'];
-// 各遊戲的輸入欄位（依計畫書 v9）
-const FORMS = {
-  1: {rule: '完成神隊友回歸後依剩餘人數計分：26 人以上 100 分、10～25 人 80 分、9 人以下 60 分。',
-      secs: [{h: '神隊友回歸', f: [{t: 'int', k: 'r4', lab: '剩餘人數', max: 30, unit: '人'}]}]},
-  2: {rule: '投擲分＝三輪投中總人數 × 7 ÷ 3（四捨五入，最高 70 分）；每輪的鬼抓到人得 10 分（三輪最高 30 分）。',
-      secs: R3.map(i => ({h: `第${CN[i]}輪`, f: [{t: 'int', k: 'hits.' + i, lab: '投中瓶子的人數', max: 10, unit: '人'}, {t: 'bool', k: 'ghost.' + i, lab: '鬼有沒有抓到人', yes: '有抓到', no: '沒抓到'}]}))},
-  3: {rule: '第一關智取球來依 10 分鐘內取出的球數排名：第 1～8 名 40～5 分（每名少 5 分）。速跑依時間排名：第 1 名 20 分，第 2～8 名 9～3 分。接力依時間排名：第 1～8 名 40～5 分。成績一樣並列同名次、同分。排名分要等 8 隊都填完才會算出。',
-      secs: [{h: '第一關 智取球來（10 分鐘）', f: [{t: 'int', k: 'balls', lab: '取出的球數', max: 999, unit: '顆'}]},
-             {h: '第二關 速跑（5 分鐘）', f: [{t: 'time', k: 'sprint', lab: '6 顆球送完的時間', max: 3600}]},
-             {h: '第二關 20 人接力（10 分鐘）', f: [{t: 'time', k: 'relayT', lab: '6 顆球傳完的時間', max: 3600}]}]},
-  4: {rule: '抓得住，也要逃得掉：每隊各派 8 位，8 位不同隊的隊員圍成一圈。左手抓住左邊隊友的食指、同時右手成功逃脫，才算 1 人。<br>請先選擇<b>第幾輪</b>，再輸入這一輪<b>每一隊成功的人數（0～8）</b>，每一輪個別送出。<b>每位裁判都要各自輸入第一輪～第八輪</b>（別的裁判送過也一樣要輸入自己的）。8 位裁判都送完 8 輪後，把所有裁判的人數加總排名：第 1 名 100 分、第 2 名 95 分……第 8 名 65 分；人數一樣同名次同分。', secs: []}
-};
 let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3','4'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
 
 let CL = [];   // 各隊目前的負責裁判
@@ -176,35 +146,6 @@ function drawTabs(){
   });
 }
 
-// ── 讀寫表單 ──
-const getP = (o, k) => k.split('.').reduce((a, x) => a == null ? undefined : a[x], o);
-function setP(o, k, v){ const p = k.split('.'); if (p.length === 1) o[k] = v; else { o[p[0]] = o[p[0]] || [null, null, null]; o[p[0]][+p[1]] = v; } }
-function fieldHtml(f, v){
-  const id = 'f_' + f.k.replace('.', '_');
-  if (f.t === 'int') return `<div class="fld"><span class="lb">${f.lab}</span><span><input id="${id}" type="number" inputmode="numeric" min="0" max="${f.max}" value="${v == null ? '' : v}"> ${f.unit}</span></div>`;
-  if (f.t === 'bool') return `<div class="fld"><span class="lb">${f.lab}</span><span class="yn" id="${id}" data-v="${v == null ? '' : v}"><button type="button" data-b="true" class="${v === true ? 'on' : ''}">${f.yes}</button><button type="button" data-b="false" class="no${v === false ? ' on' : ''}">${f.no}</button></span></div>`;
-  const dnf = v === -1, m = v != null && v >= 0 ? Math.floor(v / 60) : '', s = v != null && v >= 0 ? Math.round((v - m * 60) * 10) / 10 : '';
-  return `<div class="fld" style="grid-template-columns:1fr"><span class="lb">${f.lab}</span><span class="tm" id="${id}"><input type="number" inputmode="numeric" min="0" max="${Math.floor(f.max / 60)}" value="${m}" aria-label="分"> 分 <input type="number" inputmode="decimal" min="0" max="59.9" step="0.1" value="${s}" aria-label="秒"> 秒${f.dnf ? `<label><input type="checkbox"${dnf ? ' checked' : ''}> 未完成</label>` : ''}</span></div>`;
-}
-function readForm(gid){
-  const d = {}; let err = '';
-  FORMS[gid].secs.forEach(sec => sec.f.forEach(f => {
-    const el = $('f_' + f.k.replace('.', '_')); let v = null;
-    if (f.t === 'int') { const s = el.value.trim(); if (s !== '') { v = Number(s); if (!Number.isInteger(v) || v < 0 || v > f.max) { err = err || `${sec.h}「${f.lab}」要在 0～${f.max} 之間`; v = null; } } }
-    else if (f.t === 'bool') v = el.dataset.v === '' ? null : el.dataset.v === 'true';
-    else {
-      const [mi, si] = el.querySelectorAll('input[type=number]'), cb = el.querySelector('input[type=checkbox]');
-      if (cb && cb.checked) v = -1;
-      else if (mi.value.trim() !== '' || si.value.trim() !== '') {
-        const m = Number(mi.value || 0), s = Number(si.value || 0);
-        if (!(m >= 0) || !(s >= 0) || s >= 60) err = err || `${sec.h} 時間格式不對（秒要小於 60）`;
-        else { v = Math.round((m * 60 + s) * 10) / 10; if (v > f.max) { err = err || `${sec.h} 時間超過 ${f.max / 60} 分鐘${f.dnf ? '，請勾「未完成」' : ''}`; v = null; } }
-      }
-    }
-    setP(d, f.k, v);
-  }));
-  return {d, err};
-}
 
 function drawPane(){
   if (+TAB === 4) return drawCircle();
