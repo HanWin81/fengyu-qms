@@ -1,9 +1,7 @@
 // 計分規則（依 2027 尾牙上午團康遊戲計畫書 v9）
 // 裁判只上傳各關卡的原始資料，這裡換算成各遊戲分數。儀表板、裁判頁、海報都用這一份。
 (function(){
-const SPRINT = [20, 9, 8, 7, 6, 5, 4, 3];      // 球球相傳 速跑 第 1～8 名
-const RELAY  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 20 人接力 第 1～8 名
-const BALLS  = [40, 35, 30, 25, 20, 15, 10, 5]; // 球球相傳 智取球來 第 1～8 名（球數多的名次前）
+const BASKET = [100, 90, 80, 70, 60, 50, 40, 30]; // 球球相傳 第 1～8 名（籃子裡球多的名次前）
 const FINGER = [100, 95, 90, 85, 80, 75, 70, 65]; // 指尖逃脫戰 第 1～8 名（人數多的名次前）
 const CIRCLES = 8;                             // 指尖逃脫戰 輪數
 const REFS = 8;                                // 指尖逃脫戰 裁判人數（每位裁判都要送完 8 輪）
@@ -33,29 +31,20 @@ function g2(d){
   return {score: started ? Math.max(0, raw) : null, complete: h.every(x => x != null) && ca.every(x => x != null),
     detail: `基本 ${started * 30}・投中 ${show(h)}（+${hs * 10}）・被抓 ${show(ca)}（−${cs * 10}）`};
 }
-// 遊戲三 球球相傳：智取球來、速跑、接力都依 8 隊排名給分（要等 8 隊都填完；同成績同名次同分）
+// 遊戲三 球球相傳：兩階段輪流進行 3 次後，數籃子裡的球。依球數排名：第 1 名 100、第 2 名 90……第 8 名 30。
+// 要等 8 隊都填完才排名；球數一樣同名次同分
 function g3all(teams, E){
   const d = id => (E[id] || {})[3] ? E[id][3].data : null;
-  const sp = teams.map(t => ({id: t.id, v: d(t.id) ? num(d(t.id).sprint) : null}));
-  const rl = teams.map(t => ({id: t.id, t: d(t.id) ? num(d(t.id).relayT) : null}));
-  const bl = teams.map(t => ({id: t.id, v: d(t.id) ? num(d(t.id).balls) : null}));
-  const blReady = bl.every(x => x.v != null);
-  const blR = blReady ? compRank(bl, (a, b) => a.v > b.v) : {};
-  const spReady = sp.every(x => x.v != null);
-  const rlReady = rl.every(x => x.t != null);
-  const spKey = x => x.v === -1 ? Infinity : x.v;
-  const spR = spReady ? compRank(sp, (a, b) => spKey(a) < spKey(b)) : {};
-  const rlR = rlReady ? compRank(rl, (a, b) => a.t < b.t) : {};
+  const bk = teams.map(t => ({id: t.id, v: d(t.id) ? num(d(t.id).basket) : null}));
+  const ready = bk.every(x => x.v != null);
+  const R = ready ? compRank(bk, (a, b) => a.v > b.v) : {};
   const out = {};
-  teams.forEach(t => {
-    const x = d(t.id); if (!x) return;
-    const balls = num(x.balls), s1 = blReady ? BALLS[blR[t.id] - 1] : null;
-    const s2 = spReady ? SPRINT[spR[t.id] - 1] : null, s3 = rlReady ? RELAY[rlR[t.id] - 1] : null;
-    const any = s1 != null || s2 != null || s3 != null;
-    const waitOthers = (!blReady && balls != null) || (!spReady && num(x.sprint) != null) || (!rlReady && num(x.relayT) != null);
-    out[t.id] = {score: any ? (s1 || 0) + (s2 || 0) + (s3 || 0) : null, complete: s1 != null && s2 != null && s3 != null,
-      detail: `取球 ${balls == null ? '—' : balls + '顆'}（${s1 == null ? '—' : '第' + blR[t.id] + '名 ' + s1}）・速跑 ${fmtT(num(x.sprint))}（${s2 == null ? '—' : '第' + spR[t.id] + '名 ' + s2}）・接力 ${fmtT(num(x.relayT))}（${s3 == null ? '—' : '第' + rlR[t.id] + '名 ' + s3}）`,
-      wait: waitOthers ? '排名分等 8 隊都填完' : ''};
+  bk.forEach(x => {
+    if (!d(x.id)) return;
+    const pts = ready ? BASKET[R[x.id] - 1] : null;
+    out[x.id] = {score: pts, complete: ready,
+      detail: `籃子裡 ${x.v == null ? '—' : x.v + ' 顆'}` + (ready ? `・第${R[x.id]}名 ${pts}` : ''),
+      wait: !ready && x.v != null ? '排名分等 8 隊都填完' : ''};
   });
   return out;
 }
@@ -98,5 +87,5 @@ function compute(teams, entries){
   });
   return out;
 }
-window.SCORE = {compute, SPRINT, RELAY, BALLS, FINGER, CIRCLES, REFS, g4refs, fmtT};
+window.SCORE = {compute, BASKET, FINGER, CIRCLES, REFS, g4refs, fmtT};
 })();

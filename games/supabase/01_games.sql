@@ -111,10 +111,8 @@ begin
       if not _int_ok(d->'hits'->i, 0, 10) then raise exception '投中人數要在 0～10 之間'; end if;
       if not _int_ok(d->'caught'->i, 0, 10) then raise exception '被抓人數要在 0～10 之間'; end if;
     end loop;
-  elsif p_game = 3 then       -- 球球相傳
-    if not _int_ok(d->'balls', 0, 999) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '取出的球數要在 0～999 之間'; end if;
-    if not _num_ok(d->'sprint', 0, 3600) then raise exception '速跑時間格式不對'; end if;
-    if not _num_ok(d->'relayT', 0, 3600) then raise exception '接力時間格式不對'; end if;
+  elsif p_game = 3 then       -- 球球相傳：三次結束後籃子裡的球數
+    if not _int_ok(d->'basket', 0, 999) then raise exception '籃子裡的球數要在 0～999 之間'; end if;
   elsif p_game = 4 then       -- 指尖逃脫戰：{"r": {"裁判姓名": [第一輪～第八輪的人數]}}，每位裁判各自輸入，每輪每隊 0～8
     if jsonb_typeof(d->'r') is distinct from 'object' then raise exception '資料格式錯誤'; end if;
     for k, a in select key, value from jsonb_each(d->'r') loop
