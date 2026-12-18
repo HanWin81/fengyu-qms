@@ -22,14 +22,16 @@ function g1(d){
   return {score: last == null ? null : last >= 26 ? 100 : last >= 10 ? 80 : 60, complete: last != null,
     detail: last == null ? '剩餘人數未填' : `剩 ${last} 人`, wait: last == null ? '剩餘人數尚未填' : ''};
 }
-// 遊戲二 拖鞋擲瓶鬼抓人：三輪投中總數 ×7÷3（四捨五入，最高 70）＋ 抓到人的鬼數 ×10
+// 遊戲二 拖鞋擲瓶鬼抓人：每輪基本分 30（三輪共 90）＋ 投中人數 ×10 － 被鬼抓到人數 ×10，最低 0 分
+// 基本分只算已經填過的輪數，三輪都填完才是 90
 function g2(d){
-  const h = [0, 1, 2].map(i => num(at(d.hits, i))), gh = [0, 1, 2].map(i => bool(at(d.ghost, i)));
-  const hs = h.reduce((a, x) => a + (x || 0), 0), gs = gh.filter(x => x).length;
-  const any = h.some(x => x != null) || gh.some(x => x != null);
-  const throwPts = Math.min(70, Math.round(hs * 7 / 3));
-  return {score: any ? throwPts + gs * 10 : null, complete: h.every(x => x != null) && gh.every(x => x != null),
-    detail: `投中 ${h.map(x => x == null ? '—' : x).join('/')}（${throwPts}分）・鬼 ${gh.map(x => x == null ? '—' : x ? '✓' : '✗').join('')}（${gs * 10}分）`};
+  const h = [0, 1, 2].map(i => num(at(d.hits, i))), ca = [0, 1, 2].map(i => num(at(d.caught, i)));
+  const started = [0, 1, 2].filter(i => h[i] != null || ca[i] != null).length;
+  const hs = h.reduce((a, x) => a + (x || 0), 0), cs = ca.reduce((a, x) => a + (x || 0), 0);
+  const raw = started * 30 + hs * 10 - cs * 10;
+  const show = a => a.map(x => x == null ? '—' : x).join('/');
+  return {score: started ? Math.max(0, raw) : null, complete: h.every(x => x != null) && ca.every(x => x != null),
+    detail: `基本 ${started * 30}・投中 ${show(h)}（+${hs * 10}）・被抓 ${show(ca)}（−${cs * 10}）`};
 }
 // 遊戲三 球球相傳：智取球來、速跑、接力都依 8 隊排名給分（要等 8 隊都填完；同成績同名次同分）
 function g3all(teams, E){

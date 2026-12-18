@@ -106,10 +106,10 @@ begin
         prev := (v#>>'{}')::int;
       end if;
     end loop;
-  elsif p_game = 2 then       -- 拖鞋擲瓶鬼抓人：三輪投中人數、鬼有沒有抓到
+  elsif p_game = 2 then       -- 拖鞋擲瓶鬼抓人：三輪的投中人數、被鬼抓到的人數
     for i in 0..2 loop
       if not _int_ok(d->'hits'->i, 0, 10) then raise exception '投中人數要在 0～10 之間'; end if;
-      if not _bool_ok(d->'ghost'->i) then raise exception '資料格式錯誤'; end if;
+      if not _int_ok(d->'caught'->i, 0, 10) then raise exception '被抓人數要在 0～10 之間'; end if;
     end loop;
   elsif p_game = 3 then       -- 球球相傳
     if not _int_ok(d->'balls', 0, 999) or not _int_ok(d->'relayBalls', 0, 6) then raise exception '取出的球數要在 0～999 之間'; end if;
