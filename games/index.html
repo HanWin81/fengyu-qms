@@ -67,7 +67,7 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
 <script>
 const $ = id => document.getElementById(id);
 const TEAMS0 = ['總公司一隊','總公司二隊','北工處一隊','北工處二隊','宜蘭工程處','中區工程處','臺南工程處','高屏工程處'];
-let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3','4'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
+let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
 
 let CL = [];   // 各隊目前的負責裁判
 function fillLgTeam(){

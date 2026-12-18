@@ -16,7 +16,8 @@ G.load = async () => {
     q(G.sb.from('tiebreak').select('*')),
     q(G.sb.from('team_referee').select('*'))
   ]);
-  return {teams, games, entries, tb, claims};
+  // 備用遊戲（指尖逃脫戰）不使用：裁判頁、儀表板、海報都不顯示，也不算進總分
+  return {teams, games: games.filter(g => !g.backup), entries, tb, claims};
 };
 G.claims = async () => q(G.sb.from('team_referee').select('*'));
 G.rpc = (fn, args) => q(G.sb.rpc(fn, args));
