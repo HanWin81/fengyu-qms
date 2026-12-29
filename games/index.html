@@ -10,6 +10,12 @@ main{max-width:640px;margin:0 auto;padding:14px}
 #login .card{margin-top:20px}
 #login label{display:block;font-weight:700;margin:12px 0 6px}
 select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 12px;width:100%;background:#fff}
+.nameBox{position:relative}
+.nameBox input{padding-right:52px}
+.nameBox select{position:absolute;right:0;top:0;width:46px;height:100%;padding:0;border-color:transparent;background:transparent;color:transparent;cursor:pointer}
+.nameBox select:focus-visible{outline:none;border-color:#1f5fbf}
+.nameBox option{color:#14213d;background:#fff}
+.nameBox::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-7px;border:solid #14213d;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 #who{font-size:14px;opacity:.9}
 .teamBar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .teamBar b{font-size:22px;font-weight:900;color:#0d3b8a}
@@ -38,7 +44,7 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
     <div class="card">
       <h2 style="margin:0 0 4px">裁判登入</h2>
       <div class="muted">輸入姓名、裁判密碼，並選擇你負責的隊伍。一隊只能一位裁判，已有裁判負責的隊伍不會出現在選單。</div>
-      <label for="lgName">裁判姓名</label><input id="lgName" maxlength="20" autocomplete="name" placeholder="例如：王小明">
+      <label for="lgName">裁判姓名</label><div class="nameBox"><input id="lgName" maxlength="20" autocomplete="off" placeholder="直接填寫，或按右側選擇"><select id="lgPick" aria-label="從名單選擇裁判姓名"></select></div>
       <label for="lgPin">裁判密碼</label><input id="lgPin" type="password" autocomplete="off">
       <label for="lgTeam">負責隊伍</label><select id="lgTeam"></select>
       <div class="err" id="lgErr"></div>
@@ -67,6 +73,7 @@ select{font:inherit;border:1.5px solid #c6d2e3;border-radius:10px;padding:10px 1
 <script>
 const $ = id => document.getElementById(id);
 const TEAMS0 = ['總公司一隊','總公司二隊','北工處一隊','北工處二隊','宜蘭工程處','中區工程處','臺南工程處','高屏工程處'];
+const REFS0 = ['蔡滋旆','趙庭萱','廖嘉文','李亞儒','葉莘瑜','翁子堯','游子綺','楊詠荃'];   // 裁判姓名下拉選單；不在名單上的人可以直接填寫
 let TIMER = 0, ME = JSON.parse(localStorage.getItem('gameRef') || 'null'), D = null, TAB = ['1','2','3'].includes(localStorage.getItem('gameTab')) ? localStorage.getItem('gameTab') : '1', DIRTY = false;
 
 let CL = [];   // 各隊目前的負責裁判
@@ -78,6 +85,8 @@ function fillLgTeam(){
 }
 async function loadClaims(){ try { CL = await G.claims(); } catch (e) {} fillLgTeam(); }
 $('lgName').oninput = fillLgTeam;
+$('lgPick').innerHTML = '<option value="" hidden></option>' + REFS0.map(n => `<option>${G.esc(n)}</option>`).join('');
+$('lgPick').onchange = () => { $('lgName').value = $('lgPick').value; $('lgPick').value = ''; fillLgTeam(); };   // 清空選單，才能重選同一人
 $('lgTeam').onfocus = loadClaims;
 if (!G.ready) $('nocfg').hidden = false;
 else if (ME && ME.team) start(); else showLogin();
